@@ -1,0 +1,10 @@
+[
+  {"id": "hook", "voice": "af_heart", "text": "Finding a loved one's resting place shouldn't mean wandering the grounds. Meet Cemetery Lot Map: a calm, beautiful way to explore a memorial park, from any screen."},
+  {"id": "overview", "voice": "am_michael", "text": "Every block and every lot lives on one interactive map. Twenty-eight blocks, nearly twenty-seven hundred lots, with availability at a glance, and a starting price for every block."},
+  {"id": "block", "voice": "af_heart", "text": "Tap a block, and the map glides into its lot plan. Filter by status, open any lot for its price and details, and send an inquiry in seconds."},
+  {"id": "interments", "voice": "am_michael", "text": "Each lot holds up to four interments. The map tracks every one, so families and staff always know how many spaces remain."},
+  {"id": "search", "voice": "af_heart", "text": "For visitors, the most meaningful feature is simple. Type a name, and suggestions appear instantly. Choose one, and a route leads from the main gate, around the roundabout, right to the exact lot, with turn-by-turn directions and walking time."},
+  {"id": "wall", "voice": "am_michael", "text": "Apartment-style niche walls get a view of their own. Select block N, and the wall rises up in front of you, level by level, with a person beside it for scale."},
+  {"id": "mobile", "voice": "af_heart", "text": "It works beautifully on phones. And a built-in admin mode lets staff trace lots, update records, and export data, ready to connect to your own system."},
+  {"id": "close", "voice": "af_heart", "text": "Cemetery Lot Map. Helping every family find their way."}
+]
