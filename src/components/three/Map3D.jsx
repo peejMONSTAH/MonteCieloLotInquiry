@@ -15,8 +15,8 @@ function ControlButton({ label, onClick, children, className = '' }) {
 
 const icon = { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
 
-// The grounds as an interactive 3D model. Same props as the 2D CemeteryMap, plus the view toggle.
-export default function Map3D({ lots, filters, selectedId, focusRequest, onSelect, block, blockFrames, onBlockSelect, panelOpen, route, guideLot, viewToggle, onLandmark }) {
+// The grounds as an interactive 3D model: the site's map.
+export default function Map3D({ lots, filters, selectedId, focusRequest, onSelect, block, blockFrames, onBlockSelect, panelOpen, route, guideLot, onLandmark }) {
   const viewport = useRef(null);
   const lastPointer = useRef(null);
   const api = useRef(null);
@@ -67,7 +67,6 @@ export default function Map3D({ lots, filters, selectedId, focusRequest, onSelec
       </Canvas>
 
       <div className={`absolute right-3 top-3 z-10 flex flex-col items-end gap-2 transition-[right] duration-300 sm:right-5 sm:top-5 ${shift}`}>
-        {viewToggle}
         <div className="glass flex flex-col overflow-hidden rounded-xl" role="group" aria-label="3D view controls">
           <ControlButton label="Zoom in" onClick={() => api.current?.zoom(0.6)}>
             <svg {...icon}><path d="M8 3v10M3 8h10" /></svg>

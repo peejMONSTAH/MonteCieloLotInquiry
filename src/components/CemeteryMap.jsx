@@ -58,7 +58,7 @@ export function HoverCard({ lot, viewport, initial }) {
   );
 }
 
-export default function CemeteryMap({ lots, filters, selectedId, focusRequest, onSelect, drawing, block, blockFrames, onBlockSelect, canSelectLots, panelOpen, route, viewToggle }) {
+export default function CemeteryMap({ lots, filters, selectedId, focusRequest, onSelect, drawing, block, blockFrames, onBlockSelect, canSelectLots, panelOpen, route }) {
   const viewport = useRef(null);
   const transform = useRef(null);
   const pointerStart = useRef(null);
@@ -215,7 +215,6 @@ export default function CemeteryMap({ lots, filters, selectedId, focusRequest, o
               </TransformComponent>
 
               <div className={`absolute top-3 flex flex-col items-end gap-2 transition-[right] duration-300 sm:top-5 ${panelOpen ? 'right-3 sm:right-5 lg:right-[420px]' : 'right-3 sm:right-5'}`}>
-                {viewToggle}
                 {!MAP.image && <div ref={layersRef} className="relative">
                   <button type="button" aria-expanded={layersOpen} aria-controls="map-layers" aria-label="Map layers"
                     onClick={() => setLayersOpen((open) => !open)}

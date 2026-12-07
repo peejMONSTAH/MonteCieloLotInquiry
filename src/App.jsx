@@ -10,7 +10,6 @@ import LotDetailsPanel from './components/LotDetailsPanel';
 import SearchBox from './components/SearchBox';
 import SiteHeader from './components/SiteHeader';
 import StatusFilter from './components/StatusFilter';
-import ViewToggle from './components/ViewToggle';
 import VisitorGuide from './components/VisitorGuide';
 import WallView from './components/WallView';
 import AdminDrawingTool, { useAdminDrawing } from './components/admin/AdminDrawingTool';
@@ -23,7 +22,6 @@ import { buildPeopleIndex } from './lib/people';
 
 const Map3D = lazy(() => import('./components/three/Map3D'));
 const adminMode = new URLSearchParams(window.location.search).get('admin') === '1';
-const VIEW_KEY = 'map-view';
 const SIDEBAR_KEY = 'sidebar';
 
 function supportsWebGL() {
@@ -35,14 +33,8 @@ function supportsWebGL() {
   }
 }
 
-function initialView() {
-  if (adminMode) return '2d';
-  const saved = localStorage.getItem(VIEW_KEY);
-  if (saved === '2d' || saved === '3d') return saved;
-  return supportsWebGL() ? '3d' : '2d';
-}
-
-// Falls back to the flat map if the 3D view cannot start (no WebGL, lost context, failed load).
+// The map is always 3D. The flat map remains only for admin tracing and as a fallback
+// if the 3D view cannot start (no WebGL, lost context, failed load).
 class MapFallback extends Component {
   state = { failed: false };
 
@@ -71,11 +63,11 @@ export default function App() {
   const [focusRequest, setFocusRequest] = useState(null);
   const [guide, setGuide] = useState(null);
   const [wall, setWall] = useState(null);
-  const [view, setView] = useState(initialView);
+  const [webgl, setWebgl] = useState(supportsWebGL);
   const [visitorGuide, setVisitorGuide] = useState(false);
   const [finderRequest, setFinderRequest] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem(SIDEBAR_KEY) !== 'collapsed');
-  const is3d = view === '3d' && !adminMode;
+  const is3d = webgl && !adminMode;
   const admin = useAdminDrawing();
 
   useEffect(() => {
@@ -141,14 +133,6 @@ export default function App() {
     }
   }
 
-  function changeView(next) {
-    setView(next);
-    localStorage.setItem(VIEW_KEY, next);
-    // The 3D model shows niche walls standing; the flat map needs the wall overlay for them.
-    if (next === '2d' && block && isApartment(block) && !guide) setWall({ face: selected ? nicheOf(selected).face : 0 });
-    if (next === '3d') setWall(null);
-  }
-
   function openWall(face = 0) {
     setWall({ face });
   }
@@ -193,9 +177,11 @@ export default function App() {
     setFocusRequest({ box: { left, right, top, bottom } });
   }
 
-  function startGuide(person) {
+  // Walking directions from the main gate to a lot: for a person (from the name search or the
+  // lot's list of those interred) or for the lot itself.
+  function startGuide(person, lotId = person.lotId) {
     setVisitorGuide(false);
-    const lot = lots.find((item) => item.id === person.lotId);
+    const lot = lots.find((item) => item.id === lotId);
     const route = routeToLot(lot, centroid(lot.points));
     if (!route) return;
     setGuide({ person, lot, route });
@@ -227,7 +213,7 @@ export default function App() {
   if (!lots) {
     sidebar = null;
   } else if (guide && !adminMode) {
-    sidebar = <DirectionsPanel key={guide.person.key} guide={guide} onEnd={() => chooseBlock('')}
+    sidebar = <DirectionsPanel key={guide.person?.key ?? guide.lot.id} guide={guide} onEnd={() => chooseBlock('')}
       onShowRoute={() => showRoute(guide.route)} onZoomLot={() => setFocusRequest({ lot: guide.lot })}
       onViewLot={() => { selectLot(guide.lot.id); setFocusRequest({ lot: guide.lot }); }}
       onShowNiche={isApartment(guide.lot.section) ? () => { selectLot(guide.lot.id); openWall(nicheOf(guide.lot).face); } : null} />;
@@ -268,12 +254,11 @@ export default function App() {
     </div>;
   }
 
-  const toggle = adminMode ? null : <ViewToggle view={view} onChange={changeView} />;
   const wallShown = Boolean(wall && block && !adminMode);
   const stageTitle = adminMode ? 'Tracing canvas' : guide ? `To Lot ${guide.lot.id}`
     : wallShown ? `Block ${block} · ${WALL_FACES[wall.face]}` : block ? `Block ${block}` : 'Grounds overview';
   const stageEyebrow = guide ? `Route · ${guide.route.meters} m` : wallShown ? 'Apartment niches'
-    : block ? (is3d ? '3D lot plan' : 'Lot plan') : (is3d ? '3D grounds' : 'Interactive map');
+    : block ? 'Lot plan' : 'Interactive map';
 
   return (
     <div className="flex min-h-dvh flex-col lg:h-dvh">
@@ -291,18 +276,18 @@ export default function App() {
         </aside>
 
         <section aria-label="Cemetery map" className="relative order-1 h-[64dvh] min-h-[420px] overflow-hidden bg-lawn lg:order-2 lg:h-auto">
-          {lots && is3d && <MapFallback onFail={() => setView('2d')}>
+          {lots && is3d && <MapFallback onFail={() => setWebgl(false)}>
             <Suspense fallback={<div role="status" className="absolute inset-0 grid place-items-center text-sm text-muted">
               <span className="glass animate-pulse rounded-full px-4 py-2">Building the 3D grounds…</span></div>}>
               <Map3D lots={lots} filters={filters} selectedId={selectedId} focusRequest={focusRequest}
                 onSelect={selectLot} block={block} blockFrames={blockFrames} onBlockSelect={chooseBlock}
-                panelOpen={panelOpen} route={guide?.route} guideLot={guide?.lot} viewToggle={toggle} onLandmark={openVisitorGuide} />
+                panelOpen={panelOpen} route={guide?.route} guideLot={guide?.lot} onLandmark={openVisitorGuide} />
             </Suspense>
           </MapFallback>}
           {lots && !is3d && <CemeteryMap lots={lots} filters={filters} selectedId={selectedId}
             focusRequest={focusRequest} onSelect={selectLot} drawing={admin.drawing} block={block}
             blockFrames={adminMode ? null : blockFrames} onBlockSelect={chooseBlock}
-            canSelectLots={adminMode || Boolean(block)} panelOpen={detailsOpen} route={guide?.route} viewToggle={toggle} />}
+            canSelectLots={adminMode || Boolean(block)} panelOpen={detailsOpen} route={guide?.route} />}
 
           {wallShown && <WallView key={block} block={block} lots={blockLots} face={wall.face} leaving={wall.leaving}
             onFace={(face) => setWall({ face })} selectedId={selectedId} filters={filters} onSelect={selectLot}
@@ -336,7 +321,8 @@ export default function App() {
 
           {!adminMode && <LotDetailsPanel key={selected?.id ?? 'empty'} lot={selected} onClose={() => selectLot(null)}
             onZoom={() => setFocusRequest({ lot: selected })}
-            onDirections={(index) => startGuide(people.find((person) => person.key === `${selected.id}#${index}`))} />}
+            onDirections={(index) => startGuide(people.find((person) => person.key === `${selected.id}#${index}`))}
+            onLotDirections={() => startGuide(null, selected.id)} />}
         </section>
       </main>
     </div>

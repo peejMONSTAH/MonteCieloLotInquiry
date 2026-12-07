@@ -1,6 +1,7 @@
 import { METERS_PER_UNIT } from '../lib/navigation';
 import { formatDate } from '../lib/people';
 import { describeNiche, nicheOf } from '../lib/apartment';
+import { STATUS } from '../constants';
 
 const ICONS = {
   start: <path d="M4 14V6a4 4 0 0 1 8 0v8M2.5 14h11" />,
@@ -21,13 +22,24 @@ export default function DirectionsPanel({ guide, onEnd, onShowRoute, onZoomLot, 
         <button type="button" className="ghost-button -mr-2.5" onClick={onEnd}>End</button>
       </div>
 
-      <div>
-        <h2 className="font-display text-[2.4rem] font-medium leading-[1.05] text-canopy">{person.name}</h2>
-        <p className="mt-2 text-sm text-muted">{formatDate(person.born)} – {formatDate(person.died)}</p>
-        <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-sm shadow-soft ring-1 ring-line">
-          <span className="font-semibold">Lot {lot.id}</span><span className="text-muted">Block {lot.section} · {niche ? describeNiche(niche) : `Row ${lot.row}`}</span>
-        </p>
-      </div>
+      {person ? (
+        <div>
+          <h2 className="font-display text-[2.4rem] font-medium leading-[1.05] text-canopy">{person.name}</h2>
+          <p className="mt-2 text-sm text-muted">{formatDate(person.born)} – {formatDate(person.died)}</p>
+          <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-sm shadow-soft ring-1 ring-line">
+            <span className="font-semibold">Lot {lot.id}</span><span className="text-muted">Block {lot.section} · {niche ? describeNiche(niche) : `Row ${lot.row}`}</span>
+          </p>
+        </div>
+      ) : (
+        <div>
+          <h2 className="font-display text-[2.4rem] font-medium leading-[1.05] text-canopy">Lot {lot.id}</h2>
+          <p className="mt-2 text-sm text-muted">Block {lot.section} · {niche ? describeNiche(niche) : `Row ${lot.row}, position ${lot.number}`}</p>
+          <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-sm shadow-soft ring-1 ring-line">
+            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: STATUS[lot.status].color }} />
+            <span className="font-semibold">{STATUS[lot.status].label}</span>
+          </p>
+        </div>
+      )}
 
       <dl className="grid grid-cols-2 gap-2.5">
         <div className="rounded-2xl bg-canopy px-4 py-3.5 text-ivory shadow-soft">

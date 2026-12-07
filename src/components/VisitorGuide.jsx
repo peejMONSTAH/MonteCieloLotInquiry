@@ -29,7 +29,6 @@ const TIPS = [
   ['Drag', 'to move around the map'],
   ['Right-drag', 'or two fingers to rotate and tilt'],
   ['Scroll', 'or pinch to zoom'],
-  ['2D / 3D', 'switches between the plan and the model'],
 ];
 
 // How to use the lot directory, shown when the chapel on the roundabout is clicked.

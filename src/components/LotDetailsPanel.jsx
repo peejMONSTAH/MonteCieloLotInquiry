@@ -13,7 +13,7 @@ const STATUS_NOTE = {
   candidate: 'Boundary and availability are still being verified against cemetery records.',
 };
 
-export default function LotDetailsPanel({ lot, onClose, onZoom, onDirections }) {
+export default function LotDetailsPanel({ lot, onClose, onZoom, onDirections, onLotDirections }) {
   const [inquiring, setInquiring] = useState(false);
 
   useEffect(() => {
@@ -104,6 +104,12 @@ export default function LotDetailsPanel({ lot, onClose, onZoom, onDirections }) 
         </div>}
 
         <div className="mt-6 space-y-2.5">
+          {!inquiring && <button type="button" className="secondary-button w-full" onClick={onLotDirections}>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M8 14.5S3.5 10.2 3.5 6.8a4.5 4.5 0 0 1 9 0c0 3.4-4.5 7.7-4.5 7.7Z" /><circle cx="8" cy="6.8" r="1.6" />
+            </svg>
+            Get directions from the main gate
+          </button>}
           {lot.status === 'available'
             ? (inquiring
               ? <InquiryForm lotId={lot.id} onCancel={() => setInquiring(false)} />
@@ -112,7 +118,7 @@ export default function LotDetailsPanel({ lot, onClose, onZoom, onDirections }) 
                 <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
               </button>)
             : <p className="rounded-2xl bg-paper px-4 py-3 text-sm leading-relaxed text-muted">{STATUS_NOTE[lot.status]}</p>}
-          {!inquiring && <button type="button" className="secondary-button w-full" onClick={onZoom}>Center on map</button>}
+          {!inquiring && <button type="button" className="ghost-button w-full justify-center" onClick={onZoom}>Center on map</button>}
         </div>
       </div>
     </aside>

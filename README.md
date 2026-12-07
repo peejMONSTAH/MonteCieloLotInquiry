@@ -19,14 +19,14 @@ Click a block on the map, or a block card in the sidebar, to zoom into its full 
 
 ## 3D view
 
-The map opens as an interactive 3D model of the grounds when the browser supports WebGL. Use the **2D / 3D** switch at the top right of the map to change views; the choice is remembered. Lots stand as raised slabs coloured by status, occupied lots carry headstones, and the trees, buildings, gate, the chapel on the roundabout island (`src/components/three/Chapel.jsx`) and the N and P niche walls stand in 3D.
+The map is an interactive 3D model of the grounds. Lots stand as raised slabs coloured by status, occupied lots carry headstones, and the trees, buildings, gate, the chapel on the roundabout island (`src/components/three/Chapel.jsx`) and the N and P niche walls stand in 3D.
 
 - **Move around:** drag to pan, right-drag (or two fingers on a touch screen) to rotate and tilt, and scroll or pinch to zoom. The buttons zoom, rotate by 45°, turn north up (the compass needle shows which way you face) and reset the view.
 - **Explore:** hover a block to highlight it and click to explore it. Inside a block, hover a lot for its details and click it to open the details card. The camera flies to blocks, lots, niches and routes. A selected lot is marked with a brass beacon, and walking routes are drawn with a moving walker.
 - **Chapel and visitor guide:** the chapel on the roundabout island sits on a striped plaza inside a cement kerb, ringed by white slab bollards. Click it to fly in for a slow orbit and open the visitor guide. The guide explains how to search for a loved one, follow a route, find a lot by ID and move around the map, and its buttons open the matching search. A guide board stands on the plaza too.
 - **Niche walls:** in 3D, Blocks N and P are shown standing, and a selected niche lifts out of the wall. **Wall view** in the sidebar still opens the flat front elevation.
 
-The 3D code (`src/components/three/`) loads only when the 3D view is used. Admin tracing always uses the 2D map. If WebGL fails, the app falls back to 2D.
+The 3D code (`src/components/three/`) loads as a separate chunk. The flat 2D map (`CemeteryMap`) is kept only for admin tracing and as an automatic fallback when a browser cannot run WebGL.
 
 ## Find a loved one
 
@@ -38,7 +38,7 @@ Each lot record has a `deceased` list, with at most `interments` entries: `{"nam
 
 ## Apartment-type blocks (N and P)
 
-Blocks N and P are two-sided niche walls (`APARTMENT_BLOCKS` in `src/constants.js`). In the 2D map, selecting one zooms the map to the block, then the wall rises into a front view that fills the map area and shows the niches level by level. Each niche holds one interment. Switch between the **West face** and **East face**, select a niche for its details, or choose **Plan view** to return to the map.
+Blocks N and P are two-sided niche walls (`APARTMENT_BLOCKS` in `src/constants.js`). The 3D map shows the walls standing. **Wall view** in the sidebar opens a flat front elevation that fills the map area and shows the niches level by level. Each niche holds one interment. Switch between the **West face** and **East face**, select a niche for its details, or choose **Plan view** to return to the map.
 
 The plan data maps to the wall as follows. Plan rows 1–12 are wall columns, numbered north to south. Plan positions 1–4 are the west face and 5–8 the east face, each running from level 1 (ground) to level 4. Lot details, search results and directions show the face, level and column for these lots.
 

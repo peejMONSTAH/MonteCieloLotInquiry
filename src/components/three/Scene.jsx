@@ -504,7 +504,8 @@ function CameraRig({ focusRequest, panelOpen, api, needle }) {
     }
     const polar = request.section ? 0.8 : 0.45; // blocks get a lower, more dramatic angle than routes
     const distance = Math.max(90, fitDistance(right - left, bottom - top, polar, view) * 1.4);
-    return [target, target.clone().addScaledVector(direction(polar, azimuth), distance)];
+    // Blocks keep the visitor's rotation; routes are framed north-up, like the directions read.
+    return [target, target.clone().addScaledVector(direction(polar, request.section ? azimuth : 0), distance)];
   }
 
   useEffect(() => {
