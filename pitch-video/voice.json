@@ -1,0 +1,202 @@
+{
+ "open": {
+  "length": 7.523,
+  "beats": [
+   {
+    "text": "Every visit begins with a name.",
+    "at": 0.0,
+    "length": 1.961
+   },
+   {
+    "text": "A mother.",
+    "at": 2.861,
+    "length": 0.744
+   },
+   {
+    "text": "A grandfather.",
+    "at": 4.055,
+    "length": 1.157
+   },
+   {
+    "text": "A best friend.",
+    "at": 5.662,
+    "length": 1.111
+   }
+  ]
+ },
+ "lost": {
+  "length": 11.086,
+  "beats": [
+   {
+    "text": "But for a first-time visitor, the grounds can feel endless.",
+    "at": 0.0,
+    "length": 3.432
+   },
+   {
+    "text": "Row after row.",
+    "at": 3.982,
+    "length": 1.073
+   },
+   {
+    "text": "Path after path.",
+    "at": 5.355,
+    "length": 1.17
+   },
+   {
+    "text": "And the one you came to see... feels impossible to find.",
+    "at": 7.025,
+    "length": 3.311
+   }
+  ]
+ },
+ "reveal": {
+  "length": 6.237,
+  "beats": [
+   {
+    "text": "Now, no one has to search alone.",
+    "at": 0.0,
+    "length": 2.051
+   },
+   {
+    "text": "Introducing the Monte Cielo Lot Directory.",
+    "at": 2.751,
+    "length": 2.836
+   }
+  ]
+ },
+ "search": {
+  "length": 8.681,
+  "beats": [
+   {
+    "text": "Type a name.",
+    "at": 0.0,
+    "length": 0.858
+   },
+   {
+    "text": "Choose your loved one.",
+    "at": 1.158,
+    "length": 1.244
+   },
+   {
+    "text": "And a path appears, from the main gate, around the chapel, all the way to their resting place.",
+    "at": 2.852,
+    "length": 5.178
+   }
+  ]
+ },
+ "walk": {
+  "length": 4.528,
+  "beats": [
+   {
+    "text": "Step by step.",
+    "at": 0.0,
+    "length": 1.061
+   },
+   {
+    "text": "Turn by turn.",
+    "at": 1.361,
+    "length": 1.011
+   },
+   {
+    "text": "Never lost again.",
+    "at": 2.672,
+    "length": 1.206
+   }
+  ]
+ },
+ "explore": {
+  "length": 10.945,
+  "beats": [
+   {
+    "text": "For families planning ahead, the entire park comes alive in 3D.",
+    "at": 0.0,
+    "length": 4.002
+   },
+   {
+    "text": "See every available lot, at a glance. Compare prices. And send an inquiry, any time, day or night.",
+    "at": 4.352,
+    "length": 5.942
+   }
+  ]
+ },
+ "landmarks": {
+  "length": 7.644,
+  "beats": [
+   {
+    "text": "Niche walls stand just as they do in real life.",
+    "at": 0.0,
+    "length": 2.847
+   },
+   {
+    "text": "And at the chapel, a visitor guide welcomes every first-time guest.",
+    "at": 3.147,
+    "length": 3.847
+   }
+  ]
+ },
+ "pocket": {
+  "length": 2.404,
+  "beats": [
+   {
+    "text": "All of it, right in their pocket.",
+    "at": 0.0,
+    "length": 1.754
+   }
+  ]
+ },
+ "value": {
+  "length": 5.909,
+  "beats": [
+   {
+    "text": "Fewer lost visitors.",
+    "at": 0.0,
+    "length": 1.259
+   },
+   {
+    "text": "Fewer calls to the front desk.",
+    "at": 1.509,
+    "length": 1.549
+   },
+   {
+    "text": "And a showroom that never closes.",
+    "at": 3.358,
+    "length": 1.901
+   }
+  ]
+ },
+ "future": {
+  "length": 7.646,
+  "beats": [
+   {
+    "text": "Today, a working prototype.",
+    "at": 0.0,
+    "length": 1.768
+   },
+   {
+    "text": "Tomorrow, real drone imagery, surveyed coordinates, and every name in our records.",
+    "at": 2.068,
+    "length": 4.928
+   }
+  ]
+ },
+ "close": {
+  "length": 8.119,
+  "beats": [
+   {
+    "text": "Because no one should ever get lost...",
+    "at": 0.0,
+    "length": 2.129
+   },
+   {
+    "text": "on the way to someone they love.",
+    "at": 2.479,
+    "length": 1.861
+   },
+   {
+    "text": "Monte Cielo Eternal Gardens.",
+    "at": 5.441,
+    "length": 2.029
+   }
+  ]
+ }
+}

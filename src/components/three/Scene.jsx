@@ -367,6 +367,10 @@ function Route({ route, lot }) {
     pulse.current.material.opacity = 0.5 * (1 - p);
   });
 
+  useEffect(() => {
+    if (import.meta.env.DEV) window.__route = points.map((p) => [p.x, p.z]);
+  }, [points]);
+
   const [gx, gz] = toWorld(GATE.x, GATE.y + 6);
   return (
     <group>
@@ -428,7 +432,7 @@ function fitDistance(width, depth, polar, view) {
 // and exposes zoom, rotate and reset to the overlay buttons.
 function CameraRig({ focusRequest, panelOpen, api, needle }) {
   const controls = useRef(null);
-  const { camera, size, gl } = useThree();
+  const { camera, size, gl, get } = useThree();
   const flight = useRef(null);
   const inset = useRef({ x: 0, y: 0 });
   const sizeRef = useRef(size);
@@ -529,6 +533,14 @@ function CameraRig({ focusRequest, panelOpen, api, needle }) {
     return () => ctrl.removeEventListener('start', stop);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Development only: lets the pitch-video recorder (pitch-video/capture.mjs) drive the camera
+  // frame by frame. Not present in production builds.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return undefined;
+    window.__capture = { camera, controls: controls.current, manual: false, get };
+    return () => { delete window.__capture; };
+  }, [camera, get]);
+
   api.current = {
     zoom(factor) {
       const ctrl = controls.current;
@@ -565,6 +577,11 @@ function CameraRig({ focusRequest, panelOpen, api, needle }) {
     camera.aspect = fullWidth / fullHeight;
     camera.setViewOffset(fullWidth, fullHeight, inset.current.x, inset.current.y, plane.width, plane.height);
 
+    const manual = import.meta.env.DEV && window.__capture?.manual;
+    if (manual) {
+      flight.current = null;
+      ctrl.autoRotate = false;
+    }
     const current = flight.current;
     if (current) {
       current.t = Math.min(1, current.t + delta / current.duration);
@@ -579,8 +596,8 @@ function CameraRig({ focusRequest, panelOpen, api, needle }) {
       }
     }
     // Keep the point of interest over the grounds.
-    const clampX = THREE.MathUtils.clamp(ctrl.target.x, -LIMIT.x, LIMIT.x) - ctrl.target.x;
-    const clampZ = THREE.MathUtils.clamp(ctrl.target.z, -LIMIT.z, LIMIT.z) - ctrl.target.z;
+    const clampX = manual ? 0 : THREE.MathUtils.clamp(ctrl.target.x, -LIMIT.x, LIMIT.x) - ctrl.target.x;
+    const clampZ = manual ? 0 : THREE.MathUtils.clamp(ctrl.target.z, -LIMIT.z, LIMIT.z) - ctrl.target.z;
     if (clampX || clampZ) {
       ctrl.target.x += clampX; ctrl.target.z += clampZ;
       camera.position.x += clampX; camera.position.z += clampZ;

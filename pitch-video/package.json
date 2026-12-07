@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "studio": "remotion studio",
-    "render": "remotion render Pitch out/cemetery-lot-map-pitch.mp4"
+    "render": "remotion render Pitch out/monte-cielo-pitch.mp4"
   },
   "dependencies": {
     "@remotion/cli": "^4.0.548",

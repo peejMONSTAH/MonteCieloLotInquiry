@@ -1,7 +1,7 @@
 import { Composition } from 'remotion';
 import { Pitch } from './Pitch';
-import { FPS, TOTAL_FRAMES } from './timeline';
+import { FPS, TOTAL } from './theme';
 
 export const Root = () => (
-  <Composition id="Pitch" component={Pitch} durationInFrames={TOTAL_FRAMES} fps={FPS} width={1920} height={1080} />
+  <Composition id="Pitch" component={Pitch} durationInFrames={TOTAL} fps={FPS} width={1920} height={1080} />
 );

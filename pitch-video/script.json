@@ -1,10 +1,89 @@
-[
-  {"id": "hook", "voice": "af_heart", "text": "Finding a loved one's resting place shouldn't mean wandering the grounds. Meet Cemetery Lot Map: a calm, beautiful way to explore a memorial park, from any screen."},
-  {"id": "overview", "voice": "am_michael", "text": "Every block and every lot lives on one interactive map. Twenty-eight blocks, nearly twenty-seven hundred lots, with availability at a glance, and a starting price for every block."},
-  {"id": "block", "voice": "af_heart", "text": "Tap a block, and the map glides into its lot plan. Filter by status, open any lot for its price and details, and send an inquiry in seconds."},
-  {"id": "interments", "voice": "am_michael", "text": "Each lot holds up to four interments. The map tracks every one, so families and staff always know how many spaces remain."},
-  {"id": "search", "voice": "af_heart", "text": "For visitors, the most meaningful feature is simple. Type a name, and suggestions appear instantly. Choose one, and a route leads from the main gate, around the roundabout, right to the exact lot, with turn-by-turn directions and walking time."},
-  {"id": "wall", "voice": "am_michael", "text": "Apartment-style niche walls get a view of their own. Select block N, and the wall rises up in front of you, level by level, with a person beside it for scale."},
-  {"id": "mobile", "voice": "af_heart", "text": "It works beautifully on phones. And a built-in admin mode lets staff trace lots, update records, and export data, ready to connect to your own system."},
-  {"id": "close", "voice": "af_heart", "text": "Cemetery Lot Map. Helping every family find their way."}
-]
+{
+  "voice": "af_heart",
+  "scenes": [
+    {
+      "id": "open",
+      "beats": [
+        { "text": "Every visit begins with a name.", "speed": 0.86, "pause": 0.9 },
+        { "text": "A mother.", "speed": 0.84, "pause": 0.45 },
+        { "text": "A grandfather.", "speed": 0.84, "pause": 0.45 },
+        { "text": "A best friend.", "speed": 0.84, "pause": 0.3 }
+      ]
+    },
+    {
+      "id": "lost",
+      "beats": [
+        { "text": "But for a first-time visitor, the grounds can feel endless.", "speed": 0.92, "pause": 0.55 },
+        { "text": "Row after row.", "speed": 0.88, "pause": 0.3 },
+        { "text": "Path after path.", "speed": 0.88, "pause": 0.5 },
+        { "text": "And the one you came to see... feels impossible to find.", "speed": 0.88, "pause": 0.3 }
+      ]
+    },
+    {
+      "id": "reveal",
+      "beats": [
+        { "text": "Now, no one has to search alone.", "speed": 0.9, "pause": 0.7 },
+        { "text": "Introducing the Monte Cielo Lot Directory.", "speed": 0.92, "pause": 0.2 }
+      ]
+    },
+    {
+      "id": "search",
+      "beats": [
+        { "text": "Type a name.", "speed": 0.95, "pause": 0.3 },
+        { "text": "Choose your loved one.", "speed": 0.95, "pause": 0.45 },
+        { "text": "And a path appears, from the main gate, around the chapel, all the way to their resting place.", "speed": 1.0, "pause": 0.2 }
+      ]
+    },
+    {
+      "id": "walk",
+      "beats": [
+        { "text": "Step by step.", "speed": 0.92, "pause": 0.3 },
+        { "text": "Turn by turn.", "speed": 0.92, "pause": 0.3 },
+        { "text": "Never lost again.", "speed": 0.9, "pause": 0.2 }
+      ]
+    },
+    {
+      "id": "explore",
+      "beats": [
+        { "text": "For families planning ahead, the entire park comes alive in 3D.", "speed": 1.02, "pause": 0.35 },
+        { "text": "See every available lot, at a glance. Compare prices. And send an inquiry, any time, day or night.", "speed": 1.04, "pause": 0.2 }
+      ]
+    },
+    {
+      "id": "landmarks",
+      "beats": [
+        { "text": "Niche walls stand just as they do in real life.", "speed": 1.02, "pause": 0.3 },
+        { "text": "And at the chapel, a visitor guide welcomes every first-time guest.", "speed": 1.0, "pause": 0.2 }
+      ]
+    },
+    {
+      "id": "pocket",
+      "beats": [
+        { "text": "All of it, right in their pocket.", "speed": 0.96, "pause": 0.2 }
+      ]
+    },
+    {
+      "id": "value",
+      "beats": [
+        { "text": "Fewer lost visitors.", "speed": 1.0, "pause": 0.25 },
+        { "text": "Fewer calls to the front desk.", "speed": 1.0, "pause": 0.3 },
+        { "text": "And a showroom that never closes.", "speed": 0.96, "pause": 0.2 }
+      ]
+    },
+    {
+      "id": "future",
+      "beats": [
+        { "text": "Today, a working prototype.", "speed": 0.98, "pause": 0.3 },
+        { "text": "Tomorrow, real drone imagery, surveyed coordinates, and every name in our records.", "speed": 1.0, "pause": 0.2 }
+      ]
+    },
+    {
+      "id": "close",
+      "beats": [
+        { "text": "Because no one should ever get lost...", "speed": 0.86, "pause": 0.35 },
+        { "text": "on the way to someone they love.", "speed": 0.84, "pause": 1.1 },
+        { "text": "Monte Cielo Eternal Gardens.", "speed": 0.88, "pause": 0.2 }
+      ]
+    }
+  ]
+}

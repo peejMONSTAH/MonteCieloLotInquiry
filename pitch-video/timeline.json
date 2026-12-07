@@ -1,0 +1,250 @@
+{
+ "fps": 30,
+ "total": 2700,
+ "scenes": [
+  {
+   "id": "open",
+   "start": 0,
+   "length": 296,
+   "voiceAt": 80,
+   "voiceFrames": 226,
+   "beats": [
+    {
+     "text": "Every visit begins with a name.",
+     "at": 80,
+     "length": 59
+    },
+    {
+     "text": "A mother.",
+     "at": 166,
+     "length": 22
+    },
+    {
+     "text": "A grandfather.",
+     "at": 202,
+     "length": 35
+    },
+    {
+     "text": "A best friend.",
+     "at": 250,
+     "length": 33
+    }
+   ]
+  },
+  {
+   "id": "lost",
+   "start": 296,
+   "length": 352,
+   "voiceAt": 8,
+   "voiceFrames": 333,
+   "beats": [
+    {
+     "text": "But for a first-time visitor, the grounds can feel endless.",
+     "at": 8,
+     "length": 103
+    },
+    {
+     "text": "Row after row.",
+     "at": 127,
+     "length": 32
+    },
+    {
+     "text": "Path after path.",
+     "at": 169,
+     "length": 35
+    },
+    {
+     "text": "And the one you came to see... feels impossible to find.",
+     "at": 219,
+     "length": 99
+    }
+   ]
+  },
+  {
+   "id": "reveal",
+   "start": 648,
+   "length": 243,
+   "voiceAt": 47,
+   "voiceFrames": 188,
+   "beats": [
+    {
+     "text": "Now, no one has to search alone.",
+     "at": 47,
+     "length": 62
+    },
+    {
+     "text": "Introducing the Monte Cielo Lot Directory.",
+     "at": 130,
+     "length": 85
+    }
+   ]
+  },
+  {
+   "id": "search",
+   "start": 891,
+   "length": 259,
+   "voiceAt": 8,
+   "voiceFrames": 261,
+   "beats": [
+    {
+     "text": "Type a name.",
+     "at": 8,
+     "length": 26
+    },
+    {
+     "text": "Choose your loved one.",
+     "at": 43,
+     "length": 37
+    },
+    {
+     "text": "And a path appears, from the main gate, around the chapel, all the way to their resting place.",
+     "at": 94,
+     "length": 155
+    }
+   ]
+  },
+  {
+   "id": "walk",
+   "start": 1150,
+   "length": 146,
+   "voiceAt": 8,
+   "voiceFrames": 136,
+   "beats": [
+    {
+     "text": "Step by step.",
+     "at": 8,
+     "length": 32
+    },
+    {
+     "text": "Turn by turn.",
+     "at": 49,
+     "length": 30
+    },
+    {
+     "text": "Never lost again.",
+     "at": 88,
+     "length": 36
+    }
+   ]
+  },
+  {
+   "id": "explore",
+   "start": 1296,
+   "length": 327,
+   "voiceAt": 8,
+   "voiceFrames": 329,
+   "beats": [
+    {
+     "text": "For families planning ahead, the entire park comes alive in 3D.",
+     "at": 8,
+     "length": 120
+    },
+    {
+     "text": "See every available lot, at a glance. Compare prices. And send an inquiry, any time, day or night.",
+     "at": 139,
+     "length": 178
+    }
+   ]
+  },
+  {
+   "id": "landmarks",
+   "start": 1623,
+   "length": 228,
+   "voiceAt": 8,
+   "voiceFrames": 230,
+   "beats": [
+    {
+     "text": "Niche walls stand just as they do in real life.",
+     "at": 8,
+     "length": 85
+    },
+    {
+     "text": "And at the chapel, a visitor guide welcomes every first-time guest.",
+     "at": 102,
+     "length": 115
+    }
+   ]
+  },
+  {
+   "id": "pocket",
+   "start": 1851,
+   "length": 80,
+   "voiceAt": 8,
+   "voiceFrames": 73,
+   "beats": [
+    {
+     "text": "All of it, right in their pocket.",
+     "at": 8,
+     "length": 53
+    }
+   ]
+  },
+  {
+   "id": "value",
+   "start": 1931,
+   "length": 191,
+   "voiceAt": 8,
+   "voiceFrames": 178,
+   "beats": [
+    {
+     "text": "Fewer lost visitors.",
+     "at": 8,
+     "length": 38
+    },
+    {
+     "text": "Fewer calls to the front desk.",
+     "at": 53,
+     "length": 46
+    },
+    {
+     "text": "And a showroom that never closes.",
+     "at": 109,
+     "length": 57
+    }
+   ]
+  },
+  {
+   "id": "future",
+   "start": 2122,
+   "length": 228,
+   "voiceAt": 8,
+   "voiceFrames": 230,
+   "beats": [
+    {
+     "text": "Today, a working prototype.",
+     "at": 8,
+     "length": 53
+    },
+    {
+     "text": "Tomorrow, real drone imagery, surveyed coordinates, and every name in our records.",
+     "at": 70,
+     "length": 148
+    }
+   ]
+  },
+  {
+   "id": "close",
+   "start": 2350,
+   "length": 350,
+   "voiceAt": 8,
+   "voiceFrames": 244,
+   "beats": [
+    {
+     "text": "Because no one should ever get lost...",
+     "at": 8,
+     "length": 64
+    },
+    {
+     "text": "on the way to someone they love.",
+     "at": 82,
+     "length": 56
+    },
+    {
+     "text": "Monte Cielo Eternal Gardens.",
+     "at": 171,
+     "length": 61
+    }
+   ]
+  }
+ ]
+}
