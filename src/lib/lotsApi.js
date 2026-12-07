@@ -1,4 +1,4 @@
-import { INTERMENT_RANGE, MAP, MAX_INTERMENTS, STATUS, TYPES } from '../constants';
+import { MAP, STATUS, TYPES, capacityOf, intermentRange } from '../constants';
 import { signedArea } from './geometry';
 
 export function validateLots(input) {
@@ -6,8 +6,9 @@ export function validateLots(input) {
   const ids = new Set();
   return input.map((lot, index) => {
     const { id, section, row, number, status, type, price, points, notes = '' } = lot ?? {};
-    // Older files have no interment count: a full (occupied) lot holds the maximum, any other lot none.
-    const interments = lot?.interments ?? (status === 'occupied' ? MAX_INTERMENTS : 0);
+    // Older files have no interment count: a full (occupied) lot holds its capacity, any other lot none.
+    const capacity = capacityOf(typeof section === 'string' ? section.trim() : '');
+    const interments = lot?.interments ?? (status === 'occupied' ? capacity : 0);
     const validPoints = Array.isArray(points) && points.length >= 3 &&
       points.every((p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) &&
         p[0] >= 0 && p[0] <= MAP.width && p[1] >= 0 && p[1] <= MAP.height) &&
@@ -19,10 +20,13 @@ export function validateLots(input) {
         !validPoints) {
       throw new Error(`Lot ${index + 1} has invalid details or polygon coordinates.`);
     }
-    if (!Number.isSafeInteger(interments) || interments < 0 || interments > MAX_INTERMENTS) {
-      throw new Error(`Lot ${id.trim()} must have 0 to ${MAX_INTERMENTS} interments.`);
+    if (!Number.isSafeInteger(interments) || interments < 0 || interments > capacity) {
+      throw new Error(`Lot ${id.trim()} must have 0 to ${capacity} ${capacity === 1 ? 'interment' : 'interments'}.`);
     }
-    const [min, max] = INTERMENT_RANGE[status];
+    const [min, max] = intermentRange(status, capacity);
+    if (min > max) {
+      throw new Error(`Lot ${id.trim()} holds ${capacity} interment, so it cannot be ${STATUS[status].label.toLowerCase()}.`);
+    }
     if (interments < min || interments > max) {
       const allowed = min === max ? `${min}` : `${min} to ${max}`;
       throw new Error(`Lot ${id.trim()} is ${STATUS[status].label.toLowerCase()}, so it needs ${allowed} interments, not ${interments}.`);

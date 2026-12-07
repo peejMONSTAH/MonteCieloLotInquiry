@@ -73,9 +73,9 @@ function buildGraph() {
     if (!nodes.has(id)) nodes.set(id, { id, point, edges: [] });
     return nodes.get(id);
   };
-  const addEdge = (a, b, segment, points) => {
+  const addEdge = (a, b, segment, points, oneway = false) => {
     const length = points.slice(1).reduce((sum, p, i) => sum + distance(points[i], p), 0);
-    const edge = { a: a.id, b: b.id, kind: segment.kind, name: segment.name, points, length };
+    const edge = { a: a.id, b: b.id, kind: segment.kind, name: segment.name, points, length, oneway };
     edges.push(edge);
     a.edges.push(edge);
     b.edges.push(edge);
@@ -95,7 +95,9 @@ function buildGraph() {
     });
   });
 
-  // The roundabout: four quarter arcs between its exits.
+  // The roundabout: four one-way quarter arcs between its exits. Traffic keeps right, so it
+  // circulates counterclockwise as seen on the map: north → west → south → east → north.
+  // Map y grows downward, so increasing angles run clockwise; each arc is built clockwise, then reversed.
   const angle = ([x, y]) => Math.atan2(y - RY, x - RX);
   const ring = [RING.east, RING.south, RING.west, RING.north];
   ring.forEach((from, i) => {
@@ -103,7 +105,7 @@ function buildGraph() {
     const start = angle(from);
     let end = angle(to);
     if (end < start) end += Math.PI * 2;
-    addEdge(addNode(from), addNode(to), { kind: 'roundabout', name: 'the roundabout' }, arcPoints(start, end));
+    addEdge(addNode(to), addNode(from), { kind: 'roundabout', name: 'the roundabout' }, arcPoints(start, end).reverse(), true);
   });
   return { nodes, edges };
 }
@@ -136,6 +138,7 @@ function shortestPath(startId, goalId, extra) {
     queue.delete(current);
     if (current === goalId) break;
     neighbours(current).forEach((edge) => {
+      if (edge.oneway && edge.a !== current) return; // no travelling against the roundabout's flow
       const next = edge.a === current ? edge.b : edge.a;
       const candidate = dist.get(current) + edge.length;
       if (candidate < (dist.get(next) ?? Infinity)) {
@@ -189,10 +192,12 @@ function describe(legs, lot) {
     if (last && last.kind === leg.kind && (leg.kind === 'roundabout' || turn(last.endDir, startDir) === 'straight')) {
       last.points.push(...leg.points.slice(1));
       last.length += leg.length;
+      last.arcs += leg.kind === 'roundabout' ? 1 : 0;
       last.endDir = dir;
       last.name = leg.name;
     } else {
-      runs.push({ kind: leg.kind, name: leg.name, points: [...leg.points], length: leg.length, startDir, endDir: dir });
+      runs.push({ kind: leg.kind, name: leg.name, points: [...leg.points], length: leg.length, startDir, endDir: dir,
+        arcs: leg.kind === 'roundabout' ? 1 : 0 });
     }
   });
 
@@ -207,10 +212,11 @@ function describe(legs, lot) {
       return;
     }
     if (run.kind === 'roundabout') {
+      // Every quarter arc passes one road, so the arc count is the exit number.
       const next = runs[i + 1];
-      const exit = next ? turn(previous ? previous.endDir : run.startDir, next.startDir) : 'straight';
+      const ordinal = ['1st', '2nd', '3rd', '4th'][run.arcs - 1] ?? `${run.arcs}th`;
       steps.push({ icon: 'roundabout', distance: meters,
-        text: `At the roundabout, ${exit === 'straight' ? 'continue straight across' : `take the exit to your ${exit}`}` });
+        text: `At the roundabout, keep right and go around counterclockwise. Take the ${ordinal} exit${next && next.kind !== 'walk' ? ` onto ${next.name}` : ''}` });
       return;
     }
     if (!previous) {

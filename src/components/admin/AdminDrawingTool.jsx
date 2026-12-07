@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { MAP, MAX_INTERMENTS, STATUS, TYPES } from '../../constants';
+import { MAP, MAX_INTERMENTS, STATUS, TYPES, capacityOf } from '../../constants';
 import { signedArea } from '../../lib/geometry';
 import { validateLots } from '../../lib/lotsApi';
 
@@ -109,7 +109,7 @@ export default function AdminDrawingTool({ lots, onChange, admin }) {
         <div className="grid gap-3 sm:grid-cols-2">
           {[
             ['id', 'Lot ID', 'text'], ['section', 'Section', 'text'], ['row', 'Row', 'number'],
-            ['number', 'Number', 'number'], ['interments', `Interments (0–${MAX_INTERMENTS})`, 'number'],
+            ['number', 'Number', 'number'], ['interments', `Interments (0–${MAX_INTERMENTS}; niches 0–1)`, 'number'],
             ['price', 'Price (PHP)', 'number'], ['notes', 'Notes', 'text'],
           ].map(([name, label, type]) => (
             <label key={name} className={`block text-sm font-semibold ${name === 'notes' ? 'sm:col-span-2' : ''}`}>{label}
@@ -139,7 +139,7 @@ export default function AdminDrawingTool({ lots, onChange, admin }) {
       <h3 className="mb-2 mt-5 text-sm font-semibold">{lots.length} lots in this map</h3>
       <ul className="max-h-72 divide-y divide-line overflow-y-auto rounded-lg border border-line">
         {lots.map((lot) => <li key={lot.id} className="flex flex-wrap items-center justify-between gap-x-2 px-3 py-1">
-          <span className="text-sm"><strong>{lot.id}</strong> · {STATUS[lot.status].label} · {lot.interments}/{MAX_INTERMENTS}</span>
+          <span className="text-sm"><strong>{lot.id}</strong> · {STATUS[lot.status].label} · {lot.interments}/{capacityOf(lot.section)}</span>
           <div className="flex">
             <button type="button" className="min-h-11 px-3 text-sm font-semibold text-forest" aria-label={`Edit lot ${lot.id}`}
               disabled={Boolean(drawing || draft)} onClick={() => {

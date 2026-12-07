@@ -17,23 +17,33 @@ Open the URL printed by Vite. For a production build, run `npm run build`. Run `
 
 Click a block on the map, or a block card in the sidebar, to zoom into its full lot grid. The search box finds any lot ID across all blocks from the overview. The supplied wider reference guides the schematic layout for 28 sample blocks, with a separate illustrated layer for the main gate, roundabout, roads, paths, and trees. The central paths separate blocks A–L into individually selectable pairs. Each block has 96 sample lots arranged in 12 rows of 8, for 2,688 lots total. Lot counts, boundaries, statuses, and prices are illustrative. Use the layers button on the map to show or hide roads, trees, and lot colors. Hover over a marked polygon for its status and description. Click it to open the lot details card, which slides in over the map on desktop and opens as a bottom sheet on mobile. Use **Fit block** to return to the block view after zooming in on a lot, or **All blocks** to return to the overview.
 
+## 3D view
+
+The map opens as an interactive 3D model of the grounds when the browser supports WebGL. Use the **2D / 3D** switch at the top right of the map to change views; the choice is remembered. Lots stand as raised slabs coloured by status, occupied lots carry headstones, and the trees, buildings, gate, roundabout monument and the N and P niche walls stand in 3D.
+
+- **Move around:** drag to pan, right-drag (or two fingers on a touch screen) to rotate and tilt, and scroll or pinch to zoom. The buttons zoom, rotate by 45°, turn north up (the compass needle shows which way you face) and reset the view.
+- **Explore:** hover a block to highlight it and click to explore it. Inside a block, hover a lot for its details and click it to open the details card. The camera flies to blocks, lots, niches and routes. A selected lot is marked with a brass beacon, and walking routes are drawn with a moving walker.
+- **Niche walls:** in 3D, Blocks N and P are shown standing, and a selected niche lifts out of the wall. **Wall view** in the sidebar still opens the flat front elevation.
+
+The 3D code (`src/components/three/`) loads only when the 3D view is used. Admin tracing always uses the 2D map. If WebGL fails, the app falls back to 2D.
+
 ## Find a loved one
 
 On the overview or a block view, choose **Loved one** and start typing a name. Suggestions list each matching person with their years and lot. Choose one to see a walking route from the Main gate to the lot, drawn on the map, with turn-by-turn directions, distance and walking time in the sidebar. The lot details card lists everyone interred in a lot, each with a **Directions** button.
 
-Routes follow a walking network traced from the drawn roads, footpaths and roundabout (`src/lib/navigation.js`). Update its `SEGMENTS` if the map changes. Distances assume `METERS_PER_UNIT` = 0.5 m per map unit; set the real scale once the grounds are surveyed.
+Routes follow a walking network traced from the drawn roads, footpaths and roundabout (`src/lib/navigation.js`). The roundabout is one-way counterclockwise, since traffic keeps right: routes enter it to the right, go around, and directions name the exit to take (1st, 2nd or 3rd). Update its `SEGMENTS` if the map changes. Distances assume `METERS_PER_UNIT` = 0.5 m per map unit; set the real scale once the grounds are surveyed.
 
 Each lot record has a `deceased` list, with at most `interments` entries: `{"name": "…", "born": "YYYY-MM-DD", "died": "YYYY-MM-DD"}`. Dates may be `null`. The names in the demo data are fictional. In admin mode, edit them one per line as `Name; born; died`.
 
 ## Apartment-type blocks (N and P)
 
-Blocks N and P are two-sided niche walls (`APARTMENT_BLOCKS` in `src/constants.js`). Selecting one zooms the map to the block, then the wall rises into a front view. The view shows the niches level by level, with a 1.7 m standing figure for scale. Switch between the **West face** and **East face**, select a niche for its details, or choose **Plan view** to return to the map.
+Blocks N and P are two-sided niche walls (`APARTMENT_BLOCKS` in `src/constants.js`). In the 2D map, selecting one zooms the map to the block, then the wall rises into a front view that fills the map area and shows the niches level by level. Each niche holds one interment. Switch between the **West face** and **East face**, select a niche for its details, or choose **Plan view** to return to the map.
 
 The plan data maps to the wall as follows. Plan rows 1–12 are wall columns, numbered north to south. Plan positions 1–4 are the west face and 5–8 the east face, each running from level 1 (ground) to level 4. Lot details, search results and directions show the face, level and column for these lots.
 
 ## Lot statuses and interments
 
-Each lot holds up to 4 interments (`MAX_INTERMENTS` in `src/constants.js`). Each lot record has an `interments` count, and the count must match the lot's status:
+In-ground lots hold up to 4 interments (`MAX_INTERMENTS` in `src/constants.js`). Niches in the apartment-type blocks hold 1 (`capacity` in `APARTMENT_BLOCKS`), so a niche is never partially occupied. Each lot record has an `interments` count, and the count must match the lot's status:
 
 | Status | `status` value | Interments |
 | --- | --- | --- |
@@ -41,9 +51,9 @@ Each lot holds up to 4 interments (`MAX_INTERMENTS` in `src/constants.js`). Each
 | Reserved | `reserved` | 0 |
 | Candidate | `candidate` | 0 |
 | Partially occupied | `partial` | 1–3 |
-| Occupied (full) | `occupied` | 4 |
+| Occupied (full) | `occupied` | 4, or 1 for a niche |
 
-The lot details card and the hover tooltip show the count and the remaining spaces. Block and grounds totals show the interments recorded against total capacity. Files without an `interments` field still load: occupied lots count as 4 and all other lots as 0.
+The lot details card and the hover tooltip show the count and the remaining spaces. Block and grounds totals show the interments recorded against total capacity. Files without an `interments` field still load: occupied lots count as full and all other lots as 0.
 
 ## Replace the map image
 

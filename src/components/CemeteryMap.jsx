@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch';
-import { MAP, MAX_INTERMENTS, ROUNDABOUT, STATUS } from '../constants';
+import { MAP, ROUNDABOUT, STATUS, capacityOf } from '../constants';
 import { bounds, centroid, svgPoints, toImagePoint } from '../lib/geometry';
 import CemeteryGrounds from './CemeteryGrounds';
 import IntermentMeter from './IntermentMeter';
@@ -16,7 +16,7 @@ function place(target, size, span) {
   return size <= span ? (span - size) / 2 : Math.min(0, Math.max(span - size, target));
 }
 
-function HoverCard({ lot, viewport, initial }) {
+export function HoverCard({ lot, viewport, initial }) {
   const [point, setPoint] = useState(initial);
   useEffect(() => {
     const element = viewport.current;
@@ -49,8 +49,8 @@ function HoverCard({ lot, viewport, initial }) {
         </span>
       </div>
       <div className="mt-2 flex items-center gap-2 text-xs text-ivory/80">
-        <IntermentMeter count={lot.interments} color={status.color} empty="rgb(255 255 255 / 0.15)" size="sm" />
-        {lot.interments} of {MAX_INTERMENTS} interments
+        <IntermentMeter count={lot.interments} capacity={capacityOf(lot.section)} color={status.color} empty="rgb(255 255 255 / 0.15)" size="sm" />
+        {lot.interments} of {capacityOf(lot.section)} {capacityOf(lot.section) === 1 ? 'interment' : 'interments'}
       </div>
       <p className="mt-1 line-clamp-2 break-words text-xs leading-relaxed text-ivory/70">{lot.notes ||
         `${lot.type[0].toUpperCase()}${lot.type.slice(1)} lot in Block ${lot.section}, row ${lot.row}.`}</p>
@@ -58,7 +58,7 @@ function HoverCard({ lot, viewport, initial }) {
   );
 }
 
-export default function CemeteryMap({ lots, filters, selectedId, focusRequest, onSelect, drawing, block, blockFrames, onBlockSelect, canSelectLots, panelOpen, route }) {
+export default function CemeteryMap({ lots, filters, selectedId, focusRequest, onSelect, drawing, block, blockFrames, onBlockSelect, canSelectLots, panelOpen, route, viewToggle }) {
   const viewport = useRef(null);
   const transform = useRef(null);
   const pointerStart = useRef(null);
@@ -215,6 +215,7 @@ export default function CemeteryMap({ lots, filters, selectedId, focusRequest, o
               </TransformComponent>
 
               <div className={`absolute top-3 flex flex-col items-end gap-2 transition-[right] duration-300 sm:top-5 ${panelOpen ? 'right-3 sm:right-5 lg:right-[420px]' : 'right-3 sm:right-5'}`}>
+                {viewToggle}
                 {!MAP.image && <div ref={layersRef} className="relative">
                   <button type="button" aria-expanded={layersOpen} aria-controls="map-layers" aria-label="Map layers"
                     onClick={() => setLayersOpen((open) => !open)}

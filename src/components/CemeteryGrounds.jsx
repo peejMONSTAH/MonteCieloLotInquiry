@@ -1,6 +1,6 @@
 import { BLOCK_BOUNDS, ROUNDABOUT, GROUND_COLORS as paint } from '../constants';
 
-const treeCanopies = [
+export const treeCanopies = [
   [34, 205, 16], [67, 190, 13], [93, 168, 11], [121, 186, 14], [143, 167, 13],
   [31, 241, 12], [59, 264, 15], [105, 247, 11], [121, 276, 16], [90, 302, 18],
   [37, 318, 13], [64, 344, 15], [94, 350, 22], [120, 337, 17], [121, 372, 16],

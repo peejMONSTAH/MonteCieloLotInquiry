@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { MAX_INTERMENTS, STATUS } from '../constants';
+import { MAX_INTERMENTS, STATUS, capacityOf } from '../constants';
 import { currency } from '../lib/format';
 import { isApartment } from '../lib/apartment';
 
@@ -8,6 +8,7 @@ const ORDER = ['available', 'partial', 'reserved', 'occupied', 'candidate'];
 export default function BlockDirectory({ lots, blocks, totals, onSelect }) {
   const total = lots.length;
   const interments = useMemo(() => lots.reduce((sum, lot) => sum + lot.interments, 0), [lots]);
+  const spaces = useMemo(() => lots.reduce((sum, lot) => sum + capacityOf(lot.section), 0), [lots]);
   const summary = useMemo(() => Object.fromEntries(blocks.map((name) => {
     const inBlock = lots.filter((lot) => lot.section === name);
     const open = inBlock.filter((lot) => lot.status === 'available');
@@ -44,9 +45,9 @@ export default function BlockDirectory({ lots, blocks, totals, onSelect }) {
         <div className="mt-5 flex items-center justify-between gap-4 border-t border-line pt-4 text-sm">
           <span className="text-muted">Interments recorded</span>
           <span><strong className="font-semibold tabular-nums">{interments.toLocaleString()}</strong>
-            <span className="text-muted"> of {(total * MAX_INTERMENTS).toLocaleString()} spaces</span></span>
+            <span className="text-muted"> of {spaces.toLocaleString()} spaces</span></span>
         </div>
-        <p className="mt-1 text-xs text-muted">Each lot holds up to {MAX_INTERMENTS} interments.</p>
+        <p className="mt-1 text-xs text-muted">Ground lots hold up to {MAX_INTERMENTS} interments; niche walls hold 1 per niche.</p>
       </section>
 
       <section aria-labelledby="blocks-heading">

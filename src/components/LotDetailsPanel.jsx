@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { MAX_INTERMENTS, STATUS } from '../constants';
+import { STATUS, capacityOf } from '../constants';
 import { preciseCurrency } from '../lib/format';
 import { lifeYears } from '../lib/people';
 import { nicheOf } from '../lib/apartment';
@@ -9,7 +9,7 @@ import InquiryForm from './InquiryForm';
 const STATUS_NOTE = {
   reserved: 'This lot is currently reserved. Browse nearby lots marked available to send an inquiry.',
   partial: 'This lot is partially occupied and is not offered for sale.',
-  occupied: `This lot has reached its capacity of ${MAX_INTERMENTS} interments and is not offered for sale.`,
+  occupied: 'This lot is at full capacity and is not offered for sale.',
   candidate: 'Boundary and availability are still being verified against cemetery records.',
 };
 
@@ -26,6 +26,8 @@ export default function LotDetailsPanel({ lot, onClose, onZoom, onDirections }) 
   if (!lot) return null;
   const status = STATUS[lot.status];
   const niche = nicheOf(lot);
+  const capacity = capacityOf(lot.section);
+  const remaining = capacity - lot.interments;
   const specs = niche
     ? { Block: lot.section, Face: niche.faceName, Level: niche.level, Column: niche.column }
     : { Block: lot.section, Row: lot.row, Number: lot.number, Type: lot.status === 'candidate' ? 'Unverified' : lot.type };
@@ -60,13 +62,12 @@ export default function LotDetailsPanel({ lot, onClose, onZoom, onDirections }) 
           <div className="flex items-baseline justify-between gap-3">
             <h3 id="interments-heading" className="text-xs font-medium text-muted">Interments</h3>
             <p className="text-sm"><span className="font-display text-2xl font-semibold leading-none tabular-nums text-ink">{lot.interments}</span>
-              <span className="text-muted"> of {MAX_INTERMENTS}</span></p>
+              <span className="text-muted"> of {capacity}</span></p>
           </div>
-          <div className="mt-3"><IntermentMeter count={lot.interments} color={status.text} /></div>
+          <div className="mt-3"><IntermentMeter count={lot.interments} capacity={capacity} color={status.text} /></div>
           <p className="mt-2.5 text-xs text-muted">
-            {lot.interments === MAX_INTERMENTS ? 'At full capacity'
-              : `${MAX_INTERMENTS - lot.interments} ${MAX_INTERMENTS - lot.interments === 1 ? 'space' : 'spaces'} remaining`}
-            {' · '}up to {MAX_INTERMENTS} interments per lot</p>
+            {remaining === 0 ? 'At full capacity' : `${remaining} ${remaining === 1 ? 'space' : 'spaces'} remaining`}
+            {' · '}{niche ? 'one interment per niche' : `up to ${capacity} interments per lot`}</p>
         </section>
 
         <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line">

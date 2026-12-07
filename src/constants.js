@@ -49,20 +49,26 @@ export const STATUS = {
   occupied: { label: 'Occupied', color: '#dba49b', text: '#a13329', symbol: '×' },
   reserved: { label: 'Reserved', color: '#e3c681', text: '#805600', symbol: '–' },
 };
+// Interments an in-ground lot holds. Niche walls hold fewer (see APARTMENT_BLOCKS).
 export const MAX_INTERMENTS = 4;
 
-// Interment counts each status allows. A lot with remaining space is partial; a full lot is occupied.
-export const INTERMENT_RANGE = {
-  candidate: [0, 0], available: [0, 0], reserved: [0, 0],
-  partial: [1, MAX_INTERMENTS - 1], occupied: [MAX_INTERMENTS, MAX_INTERMENTS],
-};
+export const capacityOf = (section) => APARTMENT_BLOCKS[section]?.capacity ?? MAX_INTERMENTS;
+
+// Interment counts each status allows for a lot of the given capacity. A lot with remaining space
+// is partial and a full lot is occupied, so a single-capacity niche is never partial.
+export function intermentRange(status, capacity) {
+  if (status === 'partial') return [1, capacity - 1];
+  if (status === 'occupied') return [capacity, capacity];
+  return [0, 0];
+}
 
 export const TYPES = ['single', 'double', 'family'];
 
 // Apartment-type blocks: two-sided niche walls. Plan rows become wall columns (north to south);
 // plan positions 1–4 are the west face and 5–8 the east face, each from level 1 (ground) upward.
+// Each niche holds one interment.
 export const APARTMENT_BLOCKS = {
-  N: { levels: 4, columns: 12 },
-  P: { levels: 4, columns: 12 },
+  N: { levels: 4, columns: 12, capacity: 1 },
+  P: { levels: 4, columns: 12, capacity: 1 },
 };
 export const WALL_FACES = ['West face', 'East face'];

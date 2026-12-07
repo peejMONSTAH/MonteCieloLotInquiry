@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { GROUND_COLORS, STATUS } from '../constants';
+import { GROUND_COLORS, STATUS, capacityOf } from '../constants';
 import { bounds, centroid, svgPoints } from '../lib/geometry';
 
 export default memo(function LotPolygon({ lot, dimmed, selected, interactive, onSelect, onHover, overview, showStatus }) {
@@ -10,7 +10,7 @@ export default memo(function LotPolygon({ lot, dimmed, selected, interactive, on
   const select = () => onSelect(lot.id);
   return (
     <g role={interactive ? 'button' : undefined} tabIndex={interactive ? 0 : undefined}
-      aria-label={`Lot ${lot.id}, ${status.label.toLowerCase()}, ${lot.interments} of 4 interments`} aria-pressed={interactive ? selected : undefined}
+      aria-label={`Lot ${lot.id}, ${status.label.toLowerCase()}, ${lot.interments} of ${capacityOf(lot.section)} interments`} aria-pressed={interactive ? selected : undefined}
       className="map-lot"
       style={{ opacity: dimmed ? 0.24 : 1, pointerEvents: interactive ? undefined : 'none' }}
       onClick={interactive ? select : undefined}

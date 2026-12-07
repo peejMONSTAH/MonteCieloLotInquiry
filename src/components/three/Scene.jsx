@@ -1,0 +1,641 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { useFrame, useThree } from '@react-three/fiber';
+import { Html, Line, MapControls } from '@react-three/drei';
+import * as THREE from 'three';
+import { BLOCK_BOUNDS, GROUND_COLORS, MAP, ROUNDABOUT, STATUS } from '../../constants';
+import { isApartment } from '../../lib/apartment';
+import { GATE } from '../../lib/navigation';
+import CemeteryGrounds, { treeCanopies } from '../CemeteryGrounds';
+import { SLAB_HEIGHT, WALL, lotFootprint, nichePlacement, toWorld, wallFrame } from './world';
+
+const BRASS = new THREE.Color('#b48a45');
+const WHITE = new THREE.Color('#ffffff');
+const DIM = new THREE.Color(GROUND_COLORS.turf);
+const STATUS_COLORS = Object.fromEntries(Object.entries(STATUS).map(([key, { color }]) => [key, new THREE.Color(color)]));
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const unitBox = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+const noRaycast = () => null;
+
+function lotColor(lot, view, target) {
+  if (lot.id === view.selectedId) return target.copy(BRASS);
+  target.copy(STATUS_COLORS[lot.status]);
+  if (lot.id === view.hoverLotId || lot.section === view.hoverBlock) return target.lerp(WHITE, 0.4);
+  if (!view.filters.has(lot.status)) return target.lerp(DIM, 0.75);
+  if (view.block && lot.section !== view.block) return target.lerp(DIM, 0.45);
+  return target;
+}
+
+// ─── Ground ──────────────────────────────────────────────────────────────────
+
+// The 2D map artwork, without trees (they stand in 3D), rasterized as the ground texture.
+function useGroundTexture() {
+  const gl = useThree((state) => state.gl);
+  const [texture, setTexture] = useState(null);
+  useEffect(() => {
+    const scale = Math.min(4, Math.floor(gl.capabilities.maxTextureSize / MAP.height));
+    const markup = renderToStaticMarkup(
+      <svg xmlns="http://www.w3.org/2000/svg" width={MAP.width * scale} height={MAP.height * scale}
+        viewBox={`0 0 ${MAP.width} ${MAP.height}`} fontFamily="Inter, Arial, sans-serif">
+        <CemeteryGrounds showRoads showTrees={false} />
+      </svg>,
+    );
+    const url = URL.createObjectURL(new Blob([markup], { type: 'image/svg+xml' }));
+    const image = new Image();
+    let made = null;
+    image.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = MAP.width * scale;
+      canvas.height = MAP.height * scale;
+      canvas.getContext('2d').drawImage(image, 0, 0);
+      URL.revokeObjectURL(url);
+      made = new THREE.CanvasTexture(canvas);
+      made.colorSpace = THREE.SRGBColorSpace;
+      made.anisotropy = gl.capabilities.getMaxAnisotropy();
+      setTexture(made);
+    };
+    image.src = url;
+    return () => { image.onload = null; made?.dispose(); };
+  }, [gl]);
+  return texture;
+}
+
+function Ground() {
+  const texture = useGroundTexture();
+  return (
+    <group>
+      <mesh rotation-x={-Math.PI / 2} receiveShadow>
+        <planeGeometry args={[MAP.width, MAP.height]} />
+        <meshLambertMaterial key={texture ? 'textured' : 'plain'} map={texture} color={texture ? '#ffffff' : GROUND_COLORS.turf} />
+      </mesh>
+      {/* The grounds as a model on a table: an earth base under the map, then a soft floor. */}
+      <mesh position={[0, -4.01, 0]} raycast={noRaycast}>
+        <boxGeometry args={[MAP.width, 8, MAP.height]} />
+        <meshLambertMaterial color="#c3cdc4" />
+      </mesh>
+      <mesh rotation-x={-Math.PI / 2} position={[0, -8.05, 0]} raycast={noRaycast} receiveShadow>
+        <planeGeometry args={[6000, 6000]} />
+        <meshLambertMaterial color="#dbe3df" />
+      </mesh>
+    </group>
+  );
+}
+
+// ─── Lots ────────────────────────────────────────────────────────────────────
+
+// One instanced mesh of pickable lots. `place` sets each instance's transform.
+function LotInstances({ lots, view, place, geometry, onHover, onPick, castShadow }) {
+  const mesh = useRef(null);
+  useLayoutEffect(() => {
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+    lots.forEach((lot, index) => {
+      place(lot, dummy, lot.id === view.selectedId, lot.id === view.hoverLotId);
+      dummy.updateMatrix();
+      mesh.current.setMatrixAt(index, dummy.matrix);
+      mesh.current.setColorAt(index, lotColor(lot, view, color));
+    });
+    mesh.current.instanceMatrix.needsUpdate = true;
+    mesh.current.instanceColor.needsUpdate = true;
+    mesh.current.computeBoundingSphere();
+  }, [lots, view, place]);
+
+  return (
+    <instancedMesh ref={mesh} args={[geometry, null, lots.length]} castShadow={castShadow} receiveShadow
+      onPointerMove={(event) => { event.stopPropagation(); onHover(lots[event.instanceId]); }}
+      onPointerOut={() => onHover(null)}
+      onClick={(event) => {
+        event.stopPropagation();
+        if (event.delta < 6) onPick(lots[event.instanceId]);
+      }}>
+      <meshLambertMaterial />
+    </instancedMesh>
+  );
+}
+
+function placeSlab(lot, dummy, selected, hovered) {
+  const { x, z, width, depth } = lotFootprint(lot);
+  const height = selected ? SLAB_HEIGHT * 2.4 : hovered ? SLAB_HEIGHT * 1.7 : SLAB_HEIGHT;
+  dummy.position.set(x, 0, z);
+  dummy.scale.set(Math.max(0.5, width - 0.8), height, Math.max(0.5, depth - 0.8));
+}
+
+function placeNiche(lot, dummy, selected, hovered) {
+  const { x, y, z, side, width, height } = nichePlacement(lot);
+  const out = selected ? 0.9 : hovered ? 0.45 : 0;
+  dummy.position.set(x + side * out, y - height / 2, z);
+  dummy.scale.set(0.5 + out, height, width);
+}
+
+// Headstones on lots with at least one interment, at the lot's north edge.
+function Headstones({ lots }) {
+  const mesh = useRef(null);
+  const marked = useMemo(() => lots.filter((lot) => lot.interments > 0 && !isApartment(lot.section)), [lots]);
+  useLayoutEffect(() => {
+    const dummy = new THREE.Object3D();
+    marked.forEach((lot, index) => {
+      const { x, z, width, depth } = lotFootprint(lot);
+      dummy.position.set(x, SLAB_HEIGHT, z - depth / 2 + 1.2);
+      dummy.scale.set(Math.min(2.6, width * 0.45), 1.2 + lot.interments * 0.12, 0.45);
+      dummy.updateMatrix();
+      mesh.current.setMatrixAt(index, dummy.matrix);
+    });
+    mesh.current.instanceMatrix.needsUpdate = true;
+  }, [marked]);
+  return (
+    <instancedMesh ref={mesh} args={[unitBox, null, marked.length]} castShadow raycast={noRaycast}>
+      <meshLambertMaterial color="#f4f1ea" />
+    </instancedMesh>
+  );
+}
+
+// ─── Niche walls ─────────────────────────────────────────────────────────────
+
+function ApartmentWall({ section }) {
+  const frame = wallFrame(section);
+  const z = (frame.north + frame.south) / 2;
+  const top = frame.height;
+  return (
+    <group position={[frame.x, 0, z]}>
+      <mesh position={[0, WALL.plinth / 2, 0]} castShadow receiveShadow>
+        <boxGeometry args={[WALL.thickness + 1.2, WALL.plinth, frame.length + 1.2]} />
+        <meshLambertMaterial color="#ddd8ce" />
+      </mesh>
+      <mesh position={[0, top / 2, 0]} castShadow receiveShadow>
+        <boxGeometry args={[WALL.thickness, top, frame.length]} />
+        <meshLambertMaterial color="#eeebe4" />
+      </mesh>
+      <mesh position={[0, top + WALL.roof / 2, 0]} castShadow>
+        <boxGeometry args={[WALL.thickness + WALL.overhang * 2, WALL.roof, frame.length + WALL.overhang * 2]} />
+        <meshLambertMaterial color="#f7f5f0" />
+      </mesh>
+      {/* Dark recesses behind every niche door, so empty doors read as openings. */}
+      {[-1, 1].map((side) => (
+        <mesh key={side} position={[side * (WALL.thickness / 2 + 0.01), WALL.plinth + (frame.levels * WALL.level) / 2, 0]}
+          rotation-y={side * Math.PI / 2} raycast={noRaycast}>
+          <planeGeometry args={[frame.length, frame.levels * WALL.level]} />
+          <meshLambertMaterial color="#e3dfd6" />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+// ─── Scenery ─────────────────────────────────────────────────────────────────
+
+const trunkGeometry = new THREE.CylinderGeometry(0.35, 0.5, 1, 6).translate(0, 0.5, 0);
+const canopyGeometry = new THREE.IcosahedronGeometry(1, 1);
+
+function Trees() {
+  const trunks = useRef(null);
+  const canopies = useRef(null);
+  useLayoutEffect(() => {
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+    const greens = ['#6f9a7e', '#7ea18a', '#5f8a6f', '#87a98c'].map((hex) => new THREE.Color(hex));
+    treeCanopies.forEach(([mx, my, radius], index) => {
+      const [x, z] = toWorld(mx, my);
+      const r = radius * 0.8;
+      const trunk = Math.max(2, r * 0.7);
+      dummy.position.set(x, 0, z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(Math.max(1, r / 6), trunk, Math.max(1, r / 6));
+      dummy.updateMatrix();
+      trunks.current.setMatrixAt(index, dummy.matrix);
+      dummy.position.set(x, trunk + r * 0.75, z);
+      dummy.rotation.set(0, index * 1.7, 0);
+      dummy.scale.set(r, r * 0.9, r);
+      dummy.updateMatrix();
+      canopies.current.setMatrixAt(index, dummy.matrix);
+      canopies.current.setColorAt(index, color.copy(greens[index % greens.length]));
+    });
+    trunks.current.instanceMatrix.needsUpdate = true;
+    canopies.current.instanceMatrix.needsUpdate = true;
+    canopies.current.instanceColor.needsUpdate = true;
+  }, []);
+  return (
+    <group>
+      <instancedMesh ref={trunks} args={[trunkGeometry, null, treeCanopies.length]} castShadow raycast={noRaycast}>
+        <meshLambertMaterial color="#8a7458" />
+      </instancedMesh>
+      <instancedMesh ref={canopies} args={[canopyGeometry, null, treeCanopies.length]} castShadow raycast={noRaycast}>
+        <meshLambertMaterial flatShading />
+      </instancedMesh>
+    </group>
+  );
+}
+
+const BUILDINGS = [[52, 73, 83, 105, 9], [198, 51, 213, 65, 7], [213, 63, 227, 84, 8], [227, 75, 243, 91, 7], [239, 44, 257, 60, 7], [455, 142, 485, 169, 10]];
+
+function Buildings() {
+  return BUILDINGS.map(([left, top, right, bottom, height]) => {
+    const [x, z] = toWorld((left + right) / 2, (top + bottom) / 2);
+    const w = right - left;
+    const d = bottom - top;
+    return (
+      <group key={`${left},${top}`} position={[x, 0, z]}>
+        <mesh position={[0, height / 2, 0]} castShadow receiveShadow raycast={noRaycast}>
+          <boxGeometry args={[w, height, d]} />
+          <meshLambertMaterial color="#f3eee4" />
+        </mesh>
+        <mesh position={[0, height + 0.4, 0]} castShadow raycast={noRaycast}>
+          <boxGeometry args={[w + 1.6, 0.8, d + 1.6]} />
+          <meshLambertMaterial color="#cdbfa6" />
+        </mesh>
+      </group>
+    );
+  });
+}
+
+function Gate() {
+  const [left] = toWorld(304.5, 0);
+  const [right, z] = toWorld(331.5, 23.5);
+  const stone = <meshLambertMaterial color="#e8e2d5" />;
+  const dark = <meshLambertMaterial color={GROUND_COLORS.label} />;
+  return (
+    <group raycast={noRaycast}>
+      {[left, right].map((x) => (
+        <group key={x} position={[x, 0, z]}>
+          <mesh position={[0, 6, 0]} castShadow><boxGeometry args={[5, 12, 5]} />{stone}</mesh>
+          <mesh position={[0, 12.5, 0]} castShadow><boxGeometry args={[6, 1, 6]} />{dark}</mesh>
+          <mesh position={[0, 13.6, 0]} castShadow><sphereGeometry args={[1.1, 16, 12]} />{stone}</mesh>
+        </group>
+      ))}
+      <mesh position={[(left + right) / 2, 11.2, z]} castShadow>
+        <boxGeometry args={[right - left - 5, 1.4, 1.2]} />{dark}
+      </mesh>
+    </group>
+  );
+}
+
+function Monument() {
+  const [x, z] = toWorld(ROUNDABOUT.x, ROUNDABOUT.y);
+  const stone = <meshLambertMaterial color="#efe9dc" />;
+  return (
+    <group position={[x, 0, z]} raycast={noRaycast}>
+      <mesh position={[0, 0.3, 0]} receiveShadow><cylinderGeometry args={[11.5, 11.8, 0.6, 48]} /><meshLambertMaterial color={GROUND_COLORS.verge} /></mesh>
+      <mesh position={[0, 1, 0]} castShadow><cylinderGeometry args={[4, 4.4, 1, 32]} />{stone}</mesh>
+      <mesh position={[0, 2, 0]} castShadow><boxGeometry args={[4, 1, 4]} />{stone}</mesh>
+      <mesh position={[0, 8.5, 0]} rotation-y={Math.PI / 4} castShadow><cylinderGeometry args={[0.9, 1.6, 12, 4]} />{stone}</mesh>
+      <mesh position={[0, 15.3, 0]} rotation-y={Math.PI / 4} castShadow><coneGeometry args={[0.9, 1.6, 4]} />{stone}</mesh>
+    </group>
+  );
+}
+
+// ─── Labels and markers ──────────────────────────────────────────────────────
+
+function BlockLabels({ frames, block, onSelect }) {
+  return Object.entries(frames).map(([name, frame]) => {
+    if (name === block) return null;
+    const [x, z] = toWorld((frame.left + frame.right) / 2, (frame.top + frame.bottom) / 2);
+    const y = isApartment(name) ? wallFrame(name).height + 4 : 3;
+    return (
+      <Html key={name} position={[x, y, z]} center zIndexRange={[8, 1]}>
+        <button type="button" aria-label={`Block ${name}`} onClick={() => onSelect(name)}
+          className={`select-none whitespace-nowrap rounded-lg bg-white font-semibold text-canopy shadow-[0_1px_4px_rgb(20_48_42/0.3)] transition hover:-translate-y-0.5 hover:bg-canopy hover:text-ivory ${block ? 'px-1.5 py-0.5 text-[11px] opacity-80' : 'px-2 py-1 text-[13px]'}`}>
+          {name}
+        </button>
+      </Html>
+    );
+  });
+}
+
+// A brass marker floating over the selected lot or niche.
+function Beacon({ position, ground }) {
+  const marker = useRef(null);
+  const ring = useRef(null);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    marker.current.position.y = position[1] + 6 + Math.sin(t * 2.2) * 0.6;
+    marker.current.rotation.y = t * 1.2;
+    const pulse = (t * 0.6) % 1;
+    ring.current.scale.setScalar(2 + pulse * 6);
+    ring.current.material.opacity = 0.55 * (1 - pulse);
+  });
+  return (
+    <group>
+      <mesh ref={marker} position={position} raycast={noRaycast}>
+        <octahedronGeometry args={[1.5, 0]} />
+        <meshLambertMaterial color="#c9a96e" emissive="#6b4f1f" />
+      </mesh>
+      <mesh ref={ring} position={[position[0], ground + 0.08, position[2]]} rotation-x={-Math.PI / 2} raycast={noRaycast}>
+        <ringGeometry args={[0.8, 1, 48]} />
+        <meshBasicMaterial color="#c9a96e" transparent depthWrite={false} />
+      </mesh>
+    </group>
+  );
+}
+
+function lotAnchor(lot) {
+  if (isApartment(lot.section)) {
+    const { x, y, z, side } = nichePlacement(lot);
+    return { position: [x + side * 2.2, y, z], ground: 0 };
+  }
+  const { x, z } = lotFootprint(lot);
+  return { position: [x, SLAB_HEIGHT * 2.4, z], ground: SLAB_HEIGHT * 2.4 };
+}
+
+function Route({ route, lot }) {
+  const flow = useRef(null);
+  const casing = useRef(null);
+  const core = useRef(null);
+  const walkLine = useRef(null);
+  const walker = useRef(null);
+  const pin = useRef(null);
+  const pulse = useRef(null);
+  const ROUTE_Y = 1.1;
+  const points = useMemo(() => route.points.map(([x, y]) => {
+    const [wx, wz] = toWorld(x, y);
+    return new THREE.Vector3(wx, ROUTE_Y, wz);
+  }), [route]);
+  const main = route.walk ? points.slice(0, -1) : points;
+  const walk = route.walk ? points.slice(-2) : null;
+  const curve = useMemo(() => {
+    const path = new THREE.CurvePath();
+    for (let i = 1; i < points.length; i += 1) path.add(new THREE.LineCurve3(points[i - 1], points[i]));
+    return path;
+  }, [points]);
+  const seconds = Math.min(14, Math.max(5, route.length / 90));
+  const end = points.at(-1);
+  const anchor = lotAnchor(lot);
+  const pinBase = isApartment(lot.section) ? [anchor.position[0], anchor.position[1] + 3, anchor.position[2]] : [end.x, 4, end.z];
+
+  // The route is guidance: draw it over trees and walls, casing first, then core, then the flow.
+  useLayoutEffect(() => {
+    [casing, core, walkLine, flow].forEach((line, index) => {
+      if (!line.current) return;
+      line.current.material.depthTest = false;
+      line.current.renderOrder = 10 + index;
+    });
+  }, [route]);
+
+  useFrame(({ clock }, delta) => {
+    const t = clock.elapsedTime;
+    if (flow.current) flow.current.material.dashOffset -= delta * 10;
+    if (!reducedMotion()) walker.current.position.copy(curve.getPointAt((t / seconds) % 1)).setY(ROUTE_Y + 1.4);
+    pin.current.position.y = pinBase[1] + Math.sin(t * 2) * 0.7;
+    const p = (t * 0.55) % 1;
+    pulse.current.scale.setScalar(2 + p * 9);
+    pulse.current.material.opacity = 0.5 * (1 - p);
+  });
+
+  const [gx, gz] = toWorld(GATE.x, GATE.y + 6);
+  return (
+    <group>
+      <Line ref={casing} points={main} color="#ffffff" lineWidth={12} />
+      <Line ref={core} points={main} color="#14302a" lineWidth={6} />
+      {walk && <Line ref={walkLine} points={walk} color="#14302a" lineWidth={3.5} dashed dashSize={1.2} gapSize={2.4} />}
+      <Line ref={flow} points={main} color="#e2c58f" lineWidth={2.2} dashed dashSize={1.6} gapSize={6} transparent />
+      <mesh ref={walker} position={points[0]} raycast={noRaycast} renderOrder={20}>
+        <sphereGeometry args={[2.6, 20, 16]} />
+        <meshLambertMaterial color="#c9a96e" emissive="#5a4219" />
+      </mesh>
+
+      <group position={[gx, 0, gz]}>
+        <mesh position={[0, 0.5, 0]} raycast={noRaycast}><cylinderGeometry args={[4, 4, 1, 32]} /><meshLambertMaterial color="#14302a" /></mesh>
+        <Html position={[0, 3, 0]} center zIndexRange={[8, 1]}>
+          <span className="pointer-events-none select-none rounded-full bg-canopy px-3 py-1 text-xs font-semibold text-ivory shadow-float">Start</span>
+        </Html>
+      </group>
+
+      <group ref={pin} position={pinBase} scale={1.7}>
+        <mesh position={[0, 2.2, 0]} rotation-x={Math.PI} raycast={noRaycast} castShadow>
+          <coneGeometry args={[2, 4.4, 24]} />
+          <meshLambertMaterial color="#14302a" />
+        </mesh>
+        <mesh position={[0, 5, 0]} raycast={noRaycast} castShadow>
+          <sphereGeometry args={[2.6, 24, 18]} />
+          <meshLambertMaterial color="#14302a" />
+        </mesh>
+        <mesh position={[0, 5, 1.9]} raycast={noRaycast}>
+          <sphereGeometry args={[1.1, 16, 12]} />
+          <meshLambertMaterial color="#c9a96e" emissive="#6b4f1f" />
+        </mesh>
+      </group>
+      <mesh ref={pulse} position={[end.x, ROUTE_Y + 0.05, end.z]} rotation-x={-Math.PI / 2} raycast={noRaycast}>
+        <ringGeometry args={[0.75, 1, 48]} />
+        <meshBasicMaterial color="#c9a96e" transparent depthWrite={false} />
+      </mesh>
+    </group>
+  );
+}
+
+// ─── Camera ──────────────────────────────────────────────────────────────────
+
+export const FOV = 38;
+const LIMIT = { x: MAP.width / 2 + 20, z: MAP.height / 2 + 20 };
+const direction = (polar, azimuth) => new THREE.Vector3(
+  Math.sin(polar) * Math.sin(azimuth), Math.cos(polar), Math.sin(polar) * Math.cos(azimuth),
+);
+
+// Distance at which a ground box of `width` × `depth` fills the visible part of the view.
+function fitDistance(width, depth, polar, view) {
+  const tan = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+  const byHeight = (depth * Math.cos(polar) + width * 0.08) / (2 * tan);
+  const byWidth = width / (2 * tan * (view.width / view.height));
+  return Math.max(byHeight, byWidth);
+}
+
+// Moves the camera smoothly to focus requests, keeps the view clear of the details panel
+// and exposes zoom, rotate and reset to the overlay buttons.
+function CameraRig({ focusRequest, panelOpen, api, needle }) {
+  const controls = useRef(null);
+  const { camera, size, gl } = useThree();
+  const flight = useRef(null);
+  const inset = useRef({ x: 0, y: 0 });
+  const sizeRef = useRef(size);
+  sizeRef.current = size;
+
+  function insetTarget() {
+    if (!panelOpen) return { x: 0, y: 0 };
+    if (window.matchMedia('(min-width: 1024px)').matches) return { x: Math.min(400, size.width / 2), y: 0 };
+    const covered = Math.max(0, gl.domElement.getBoundingClientRect().bottom - window.innerHeight * 0.45);
+    return { x: 0, y: Math.min(size.height / 2, covered) };
+  }
+
+  function visibleView() {
+    const target = insetTarget();
+    return { width: size.width - target.x, height: size.height - target.y };
+  }
+
+  function fly(target, position) {
+    const ctrl = controls.current;
+    if (!ctrl) return;
+    if (reducedMotion()) {
+      ctrl.target.copy(target);
+      camera.position.copy(position);
+      ctrl.update();
+      flight.current = null;
+      return;
+    }
+    const distance = camera.position.distanceTo(position) + ctrl.target.distanceTo(target);
+    flight.current = {
+      t: 0,
+      duration: THREE.MathUtils.clamp(0.7 + distance / 900, 0.8, 1.6),
+      fromTarget: ctrl.target.clone(), toTarget: target,
+      fromPosition: camera.position.clone(), toPosition: position,
+    };
+  }
+
+  function goal(request) {
+    const ctrl = controls.current;
+    const azimuth = ctrl ? ctrl.getAzimuthalAngle() : 0;
+    const view = visibleView();
+    if (!request || request.reset) {
+      const polar = 0.6;
+      const target = new THREE.Vector3(0, 0, 34);
+      return [target, target.clone().addScaledVector(direction(polar, 0), fitDistance(MAP.width, MAP.height, polar, view) * (view.width < view.height ? 1.32 : 1.22))];
+    }
+    if (request.lot) {
+      const { lot } = request;
+      if (isApartment(lot.section)) {
+        const { x, y, z, side } = nichePlacement(lot);
+        const target = new THREE.Vector3(x, y, z);
+        return [target, target.clone().addScaledVector(direction(1.3, side * Math.PI / 2 + side * 0.3), 90)];
+      }
+      const { x, z } = lotFootprint(lot);
+      const target = new THREE.Vector3(x, 0, z);
+      return [target, target.clone().addScaledVector(direction(0.92, azimuth), 72)];
+    }
+    const { left, right, top, bottom } = request.box;
+    const [x, z] = toWorld((left + right) / 2, (top + bottom) / 2);
+    const target = new THREE.Vector3(x, 0, z);
+    if (request.section && isApartment(request.section)) {
+      const frame = wallFrame(request.section);
+      target.set(frame.x, frame.height * 0.35, (frame.north + frame.south) / 2);
+      const polar = 1.12;
+      return [target, target.clone().addScaledVector(direction(polar, -0.95), Math.max(130, frame.length * 1.25) / Math.min(1, (view.width / view.height) * 1.3))];
+    }
+    const polar = request.section ? 0.8 : 0.45; // blocks get a lower, more dramatic angle than routes
+    const distance = Math.max(90, fitDistance(right - left, bottom - top, polar, view) * 1.4);
+    return [target, target.clone().addScaledVector(direction(polar, azimuth), distance)];
+  }
+
+  useEffect(() => {
+    const [target, position] = goal(focusRequest);
+    fly(target, position);
+  }, [focusRequest]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const [target, position] = goal(null);
+    controls.current.target.copy(target);
+    camera.position.copy(position);
+    if (focusRequest) {
+      const [nextTarget, nextPosition] = goal(focusRequest);
+      controls.current.target.copy(nextTarget);
+      camera.position.copy(nextPosition);
+    }
+    controls.current.update();
+    const stop = () => { flight.current = null; };
+    const ctrl = controls.current;
+    ctrl.addEventListener('start', stop);
+    return () => ctrl.removeEventListener('start', stop);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  api.current = {
+    zoom(factor) {
+      const ctrl = controls.current;
+      const offset = camera.position.clone().sub(ctrl.target);
+      const length = THREE.MathUtils.clamp(offset.length() * factor, ctrl.minDistance, ctrl.maxDistance);
+      fly(ctrl.target.clone(), ctrl.target.clone().add(offset.setLength(length)));
+    },
+    rotate(angle) {
+      const ctrl = controls.current;
+      const offset = camera.position.clone().sub(ctrl.target);
+      fly(ctrl.target.clone(), ctrl.target.clone().add(offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), angle)));
+    },
+    north() {
+      const ctrl = controls.current;
+      const offset = camera.position.clone().sub(ctrl.target);
+      const polar = ctrl.getPolarAngle();
+      fly(ctrl.target.clone(), ctrl.target.clone().addScaledVector(direction(polar, 0), offset.length()));
+    },
+    reset() {
+      const [target, position] = goal(null);
+      fly(target, position);
+    },
+  };
+
+  useFrame((_, delta) => {
+    const ctrl = controls.current;
+    const plane = sizeRef.current;
+    const wanted = insetTarget();
+    const k = Math.min(1, delta * 7);
+    inset.current.x += (wanted.x - inset.current.x) * k;
+    inset.current.y += (wanted.y - inset.current.y) * k;
+    const fullWidth = plane.width + inset.current.x;
+    const fullHeight = plane.height + inset.current.y;
+    camera.aspect = fullWidth / fullHeight;
+    camera.setViewOffset(fullWidth, fullHeight, inset.current.x, inset.current.y, plane.width, plane.height);
+
+    const current = flight.current;
+    if (current) {
+      current.t = Math.min(1, current.t + delta / current.duration);
+      const e = easeInOut(current.t);
+      ctrl.target.lerpVectors(current.fromTarget, current.toTarget, e);
+      camera.position.lerpVectors(current.fromPosition, current.toPosition, e);
+      // Lift the camera through the middle of long flights for a gentle arc.
+      camera.position.y += Math.sin(Math.PI * e) * Math.min(120, current.fromPosition.distanceTo(current.toPosition) * 0.15);
+      if (current.t >= 1) flight.current = null;
+    }
+    // Keep the point of interest over the grounds.
+    const clampX = THREE.MathUtils.clamp(ctrl.target.x, -LIMIT.x, LIMIT.x) - ctrl.target.x;
+    const clampZ = THREE.MathUtils.clamp(ctrl.target.z, -LIMIT.z, LIMIT.z) - ctrl.target.z;
+    if (clampX || clampZ) {
+      ctrl.target.x += clampX; ctrl.target.z += clampZ;
+      camera.position.x += clampX; camera.position.z += clampZ;
+    }
+    ctrl.update();
+    camera.updateProjectionMatrix();
+    if (needle.current) needle.current.style.transform = `rotate(${THREE.MathUtils.radToDeg(ctrl.getAzimuthalAngle())}deg)`;
+  });
+
+  return <MapControls ref={controls} makeDefault enableDamping dampingFactor={0.12} minDistance={18} maxDistance={1300}
+    maxPolarAngle={1.42} zoomSpeed={0.9} screenSpacePanning={false} />;
+}
+
+// ─── Scene ───────────────────────────────────────────────────────────────────
+
+export default function Scene({ lots, filters, selectedId, block, blockFrames, hovered, onHover, onPick, onBlockSelect, route, guideLot, focusRequest, panelOpen, api, needle }) {
+  const { ground, niches } = useMemo(() => ({
+    ground: lots.filter((lot) => !isApartment(lot.section)),
+    niches: lots.filter((lot) => isApartment(lot.section)),
+  }), [lots]);
+  const hoverOther = hovered && (!block || hovered.section !== block);
+  const view = useMemo(() => ({
+    filters, block, selectedId,
+    hoverLotId: hovered && !hoverOther ? hovered.id : null,
+    hoverBlock: hoverOther ? hovered.section : null,
+  }), [filters, block, selectedId, hovered, hoverOther]);
+  const selected = selectedId && lots.find((lot) => lot.id === selectedId);
+  const nicheGeometry = useMemo(() => new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), []);
+
+  return (
+    <>
+      <color attach="background" args={['#dfe8ea']} />
+      <fog attach="fog" args={['#dfe8ea', 2600, 6000]} />
+      <hemisphereLight args={['#ffffff', '#b7c4b5', 1.9]} />
+      <directionalLight position={[-260, 420, 300]} intensity={1.5} castShadow
+        shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.6}
+        shadow-camera-left={-460} shadow-camera-right={460} shadow-camera-top={460} shadow-camera-bottom={-460}
+        shadow-camera-near={50} shadow-camera-far={1400} />
+
+      <Ground />
+      <LotInstances lots={ground} view={view} place={placeSlab} geometry={unitBox} onHover={onHover} onPick={onPick} />
+      <Headstones lots={ground} />
+      {Object.keys(BLOCK_BOUNDS).filter(isApartment).map((section) => <ApartmentWall key={section} section={section} />)}
+      <LotInstances lots={niches} view={view} place={placeNiche} geometry={nicheGeometry} onHover={onHover} onPick={onPick} castShadow />
+      <Trees />
+      <Buildings />
+      <Gate />
+      <Monument />
+
+      {blockFrames && !route && <BlockLabels frames={blockFrames} block={block} onSelect={onBlockSelect} />}
+      {selected && <Beacon key={selected.id} {...lotAnchor(selected)} />}
+      {route && <Route key={route.points.join()} route={route} lot={guideLot} />}
+      <CameraRig focusRequest={focusRequest} panelOpen={panelOpen} api={api} needle={needle} />
+    </>
+  );
+}
+

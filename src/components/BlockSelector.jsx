@@ -1,7 +1,8 @@
-import { MAX_INTERMENTS, STATUS } from '../constants';
+import { STATUS, capacityOf } from '../constants';
 
 export default function BlockSelector({ block, counts, total, interments, onOverview, onZoom, onWall, wallOpen }) {
   if (!block) return null;
+  const spaces = total * capacityOf(block);
   const tiles = ['available', 'partial', 'reserved', 'occupied'].filter((status) => counts[status] > 0 || status === 'available');
 
   return (
@@ -23,8 +24,8 @@ export default function BlockSelector({ block, counts, total, interments, onOver
         </button>
       </div>
       {onWall && <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-line bg-white p-3 pl-4 shadow-soft">
-        <p className="text-sm leading-snug text-muted"><span className="font-semibold text-ink">Two-sided niche wall</span><br />4 levels on each face</p>
-        <button type="button" className={wallOpen ? 'secondary-button' : 'primary-button'} onClick={wallOpen ? onZoom : onWall}>
+        <p className="text-sm leading-snug text-muted"><span className="font-semibold text-ink">Two-sided niche wall</span><br />4 levels per face · 1 interment each</p>
+        <button type="button" className={`shrink-0 whitespace-nowrap ${wallOpen ? 'secondary-button' : 'primary-button'}`} onClick={wallOpen ? onZoom : onWall}>
           {wallOpen ? 'Plan view' : 'Wall view'}
         </button>
       </div>}
@@ -34,7 +35,7 @@ export default function BlockSelector({ block, counts, total, interments, onOver
       </p>
       <p className="mt-1 text-sm text-muted">
         <span className="font-semibold text-ink">{interments.toLocaleString()}</span> interments
-        · {(total * MAX_INTERMENTS - interments).toLocaleString()} of {(total * MAX_INTERMENTS).toLocaleString()} spaces open
+        · {(spaces - interments).toLocaleString()} of {spaces.toLocaleString()} spaces open
       </p>
       <dl className="mt-5 grid grid-cols-2 gap-2.5">
         {tiles.map((status) => (
