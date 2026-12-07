@@ -11,6 +11,7 @@ import SearchBox from './components/SearchBox';
 import SiteHeader from './components/SiteHeader';
 import StatusFilter from './components/StatusFilter';
 import ViewToggle from './components/ViewToggle';
+import VisitorGuide from './components/VisitorGuide';
 import WallView from './components/WallView';
 import AdminDrawingTool, { useAdminDrawing } from './components/admin/AdminDrawingTool';
 import { STATUS, WALL_FACES } from './constants';
@@ -23,6 +24,7 @@ import { buildPeopleIndex } from './lib/people';
 const Map3D = lazy(() => import('./components/three/Map3D'));
 const adminMode = new URLSearchParams(window.location.search).get('admin') === '1';
 const VIEW_KEY = 'map-view';
+const SIDEBAR_KEY = 'sidebar';
 
 function supportsWebGL() {
   try {
@@ -70,6 +72,9 @@ export default function App() {
   const [guide, setGuide] = useState(null);
   const [wall, setWall] = useState(null);
   const [view, setView] = useState(initialView);
+  const [visitorGuide, setVisitorGuide] = useState(false);
+  const [finderRequest, setFinderRequest] = useState(null);
+  const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem(SIDEBAR_KEY) !== 'collapsed');
   const is3d = view === '3d' && !adminMode;
   const admin = useAdminDrawing();
 
@@ -80,7 +85,10 @@ export default function App() {
     return () => { active = false; };
   }, []);
 
-  const selectLot = useCallback((id) => setSelectedId(id), []);
+  const selectLot = useCallback((id) => {
+    setSelectedId(id);
+    if (id) setVisitorGuide(false);
+  }, []);
   const blocks = useMemo(() => [...new Set(lots?.map((lot) => lot.section))].sort(), [lots]);
   const blockFrames = useMemo(() => Object.fromEntries(blocks.map((name) => [
     name, getBlockFrame(name, bounds(lots.filter((lot) => lot.section === name).flatMap((lot) => lot.points))),
@@ -92,6 +100,8 @@ export default function App() {
   const counts = block ? countStatuses(blockLots) : totals;
   const visibleStatuses = Object.keys(STATUS).filter((status) => counts[status] > 0);
   const detailsOpen = Boolean(selected && !adminMode);
+  const guideOpen = visitorGuide && !selected && !adminMode;
+  const panelOpen = detailsOpen || guideOpen;
 
   function updateLots(next) {
     setLots(next);
@@ -103,6 +113,32 @@ export default function App() {
 
   function focusBlock(section) {
     setFocusRequest(section ? { box: blockFrames[section], section } : { reset: true });
+  }
+
+  function toggleSidebar(open = !sidebarOpen) {
+    setSidebarOpen(open);
+    localStorage.setItem(SIDEBAR_KEY, open ? 'open' : 'collapsed');
+  }
+
+  // The chapel on the roundabout: fly to it and open the visitor guide.
+  function openVisitorGuide() {
+    setSelectedId(null);
+    setVisitorGuide(true);
+    setFocusRequest({ landmark: true });
+  }
+
+  function guideAction(action) {
+    setVisitorGuide(false);
+    if (action === 'explore') {
+      chooseBlock('');
+      return;
+    }
+    setGuide(null);
+    toggleSidebar(true);
+    setFinderRequest({ tab: action === 'lot' ? 'lots' : 'people', at: Date.now() });
+    if (!window.matchMedia('(min-width: 1024px)').matches) {
+      document.getElementById('sidebar')?.scrollIntoView({ behavior: 'smooth' });
+    }
   }
 
   function changeView(next) {
@@ -123,6 +159,7 @@ export default function App() {
   }
 
   function chooseBlock(section) {
+    setVisitorGuide(false);
     setGuide(null);
     setWall(isApartment(section) && !adminMode && !is3d ? { face: 0 } : null);
     setBlock(section);
@@ -132,6 +169,7 @@ export default function App() {
   }
 
   function findLot(id) {
+    setVisitorGuide(false);
     const lot = lots.find((item) => item.id === id);
     setGuide(null);
     setWall(isApartment(lot.section) && !adminMode && !is3d ? { face: nicheOf(lot).face } : null);
@@ -156,11 +194,13 @@ export default function App() {
   }
 
   function startGuide(person) {
+    setVisitorGuide(false);
     const lot = lots.find((item) => item.id === person.lotId);
     const route = routeToLot(lot, centroid(lot.points));
     if (!route) return;
     setGuide({ person, lot, route });
     setWall(null);
+    if (!sidebarOpen) toggleSidebar(true); // the directions are in the sidebar
     setBlock(lot.section);
     setSelectedId(null);
     setFilters((previous) => new Set([...previous, 'available', 'candidate']));
@@ -181,7 +221,7 @@ export default function App() {
   const search = <SearchBox key={block} lots={block ? blockLots : lots} onSelect={findLot}
     scope={block ? `Block ${block}` : 'all blocks'} />;
 
-  const finder = <FinderTabs people={<DeceasedSearch index={people} onSelect={startGuide} />} lots={search} />;
+  const finder = <FinderTabs request={finderRequest} people={<DeceasedSearch index={people} onSelect={startGuide} />} lots={search} />;
 
   let sidebar = null;
   if (!lots) {
@@ -195,7 +235,7 @@ export default function App() {
     sidebar = <div className="space-y-6 p-5 sm:p-7">
       <div>
         <p className="eyebrow">Admin</p>
-        <h2 className="mt-1 font-display text-3xl font-semibold tracking-tight">Lot tracing</h2>
+        <h2 className="mt-1 font-display text-3xl font-medium">Lot tracing</h2>
       </div>
       {search}
       {visibleStatuses.length > 0 && <StatusFilter statuses={visibleStatuses} filters={filters}
@@ -218,7 +258,7 @@ export default function App() {
     sidebar = <div className="animate-fade space-y-7 p-5 sm:p-7">
       <div>
         <p className="eyebrow">Lot directory</p>
-        <h2 className="mt-2 font-display text-[2.5rem] font-semibold leading-[1.05] tracking-tight text-canopy">
+        <h2 className="mt-2 font-display text-[2.5rem] font-medium leading-[1.05] text-canopy">
           Find a place of rest</h2>
         <p className="mt-3 text-[0.9375rem] leading-relaxed text-muted">
           Search for a loved one to get walking directions from the main gate, or explore lots by block.</p>
@@ -238,13 +278,16 @@ export default function App() {
   return (
     <div className="flex min-h-dvh flex-col lg:h-dvh">
       <SiteHeader available={totals.available} />
-      <main className={`flex flex-1 flex-col lg:grid lg:min-h-0 lg:grid-cols-[400px_minmax(0,1fr)] xl:grid-cols-[440px_minmax(0,1fr)] ${detailsOpen ? 'pb-[55dvh] lg:pb-0' : ''}`}>
-        <aside aria-label="Map controls" className="scroll-slim order-2 min-w-0 bg-paper lg:order-1 lg:overflow-y-auto lg:border-r lg:border-line">
+      <main className={`flex flex-1 flex-col lg:grid lg:min-h-0 lg:transition-[grid-template-columns] lg:duration-300 lg:ease-out motion-reduce:transition-none ${sidebarOpen ? 'lg:grid-cols-[400px_minmax(0,1fr)] xl:grid-cols-[440px_minmax(0,1fr)]' : 'lg:grid-cols-[0px_minmax(0,1fr)]'} ${panelOpen ? 'pb-[55dvh] lg:pb-0' : ''}`}>
+        <aside id="sidebar" aria-label="Map controls" className={`scroll-slim order-2 min-w-0 bg-paper lg:order-1 lg:overflow-y-auto lg:overflow-x-hidden lg:border-line lg:transition-[visibility] lg:duration-300 ${sidebarOpen ? 'lg:border-r' : 'lg:invisible'}`}>
+          {/* Fixed width, so the content slides out of view instead of rewrapping while the sidebar closes. */}
+          <div className="lg:w-full lg:min-w-[380px] xl:min-w-[420px]">
           {loadError && <p role="alert" className="m-6 rounded-xl bg-brass-soft p-4 text-amber">The lot map could not load. {loadError}</p>}
           {!lots && !loadError && <div role="status" className="space-y-4 p-7" aria-label="Loading lot map">
             {[40, 80, 64, 120].map((h, i) => <div key={i} className="animate-pulse rounded-xl bg-cream" style={{ height: h }} />)}
           </div>}
           {sidebar}
+          </div>
         </aside>
 
         <section aria-label="Cemetery map" className="relative order-1 h-[64dvh] min-h-[420px] overflow-hidden bg-lawn lg:order-2 lg:h-auto">
@@ -253,7 +296,7 @@ export default function App() {
               <span className="glass animate-pulse rounded-full px-4 py-2">Building the 3D grounds…</span></div>}>
               <Map3D lots={lots} filters={filters} selectedId={selectedId} focusRequest={focusRequest}
                 onSelect={selectLot} block={block} blockFrames={blockFrames} onBlockSelect={chooseBlock}
-                panelOpen={detailsOpen} route={guide?.route} guideLot={guide?.lot} viewToggle={toggle} />
+                panelOpen={panelOpen} route={guide?.route} guideLot={guide?.lot} viewToggle={toggle} onLandmark={openVisitorGuide} />
             </Suspense>
           </MapFallback>}
           {lots && !is3d && <CemeteryMap lots={lots} filters={filters} selectedId={selectedId}
@@ -265,10 +308,21 @@ export default function App() {
             onFace={(face) => setWall({ face })} selectedId={selectedId} filters={filters} onSelect={selectLot}
             onClose={closeWall} panelOpen={detailsOpen} />}
 
-          <div className="glass pointer-events-auto absolute left-3 top-3 z-10 flex items-center gap-3 rounded-2xl py-2.5 pl-4 pr-2.5 sm:left-5 sm:top-5">
+          <div className="glass pointer-events-auto absolute left-3 top-3 z-10 flex items-center gap-3 rounded-2xl py-2.5 pl-4 pr-2.5 sm:left-5 sm:top-5 lg:pl-2.5">
+            <button type="button" aria-controls="sidebar" aria-expanded={sidebarOpen}
+              aria-label={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'} title={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
+              onClick={() => toggleSidebar()}
+              className="hidden h-10 w-10 shrink-0 place-items-center rounded-xl text-canopy transition hover:bg-forest/5 lg:grid">
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="2.5" y="3.5" width="15" height="13" rx="2.5" />
+                <path d="M7.5 3.5v13" />
+                <path d={sidebarOpen ? 'm13 8.5-1.75 1.5L13 11.5' : 'm11.25 8.5 1.75 1.5-1.75 1.5'} />
+              </svg>
+            </button>
+            <span aria-hidden="true" className="-ml-1 hidden h-8 w-px bg-line lg:block" />
             <div className="pr-1">
               <p className="eyebrow leading-none">{stageEyebrow}</p>
-              <h2 className="mt-1 font-display text-xl font-semibold leading-none tracking-tight text-canopy">{stageTitle}</h2>
+              <h2 className="mt-1 font-display text-xl font-medium leading-none text-canopy">{stageTitle}</h2>
             </div>
             {block && !adminMode && <button type="button" className="ghost-button border-l border-line pl-3 lg:hidden"
               onClick={() => chooseBlock('')}>All blocks</button>}
@@ -277,6 +331,8 @@ export default function App() {
           {lots && visibleStatuses.length > 0 && <div className="glass pointer-events-auto absolute bottom-3 left-3 z-10 hidden rounded-2xl px-4 py-3 sm:block sm:bottom-5 sm:left-5">
             <Legend statuses={visibleStatuses} />
           </div>}
+
+          {guideOpen && <VisitorGuide onClose={() => setVisitorGuide(false)} onAction={guideAction} />}
 
           {!adminMode && <LotDetailsPanel key={selected?.id ?? 'empty'} lot={selected} onClose={() => selectLot(null)}
             onZoom={() => setFocusRequest({ lot: selected })}

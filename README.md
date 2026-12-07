@@ -1,6 +1,6 @@
-# Cemetery lot map
+# Monte Cielo Eternal Gardens · Lot directory
 
-A React 18 and Vite prototype for browsing cemetery lot availability and tracing lot boundaries. It uses Tailwind CSS, an SVG overlay, and react-zoom-pan-pinch.
+A React 18 and Vite prototype for browsing lot availability at Monte Cielo Eternal Gardens and tracing lot boundaries. It uses Tailwind CSS, an SVG overlay, and react-zoom-pan-pinch.
 
 ## Run locally
 
@@ -19,10 +19,11 @@ Click a block on the map, or a block card in the sidebar, to zoom into its full 
 
 ## 3D view
 
-The map opens as an interactive 3D model of the grounds when the browser supports WebGL. Use the **2D / 3D** switch at the top right of the map to change views; the choice is remembered. Lots stand as raised slabs coloured by status, occupied lots carry headstones, and the trees, buildings, gate, roundabout monument and the N and P niche walls stand in 3D.
+The map opens as an interactive 3D model of the grounds when the browser supports WebGL. Use the **2D / 3D** switch at the top right of the map to change views; the choice is remembered. Lots stand as raised slabs coloured by status, occupied lots carry headstones, and the trees, buildings, gate, the chapel on the roundabout island (`src/components/three/Chapel.jsx`) and the N and P niche walls stand in 3D.
 
 - **Move around:** drag to pan, right-drag (or two fingers on a touch screen) to rotate and tilt, and scroll or pinch to zoom. The buttons zoom, rotate by 45°, turn north up (the compass needle shows which way you face) and reset the view.
 - **Explore:** hover a block to highlight it and click to explore it. Inside a block, hover a lot for its details and click it to open the details card. The camera flies to blocks, lots, niches and routes. A selected lot is marked with a brass beacon, and walking routes are drawn with a moving walker.
+- **Chapel and visitor guide:** the chapel on the roundabout island sits on a striped plaza inside a cement kerb, ringed by white slab bollards. Click it to fly in for a slow orbit and open the visitor guide. The guide explains how to search for a loved one, follow a route, find a lot by ID and move around the map, and its buttons open the matching search. A guide board stands on the plaza too.
 - **Niche walls:** in 3D, Blocks N and P are shown standing, and a selected niche lifts out of the wall. **Wall view** in the sidebar still opens the flat front elevation.
 
 The 3D code (`src/components/three/`) loads only when the 3D view is used. Admin tracing always uses the 2D map. If WebGL fails, the app falls back to 2D.

@@ -61,8 +61,20 @@ export default function CemeteryGrounds({ showRoads, showTrees }) {
             stroke={paint.roadEdge} strokeWidth={ROUNDABOUT.edgeWidth} />
           <circle cx={ROUNDABOUT.x} cy={ROUNDABOUT.y} r={ROUNDABOUT.radius} stroke={paint.road} strokeWidth="11" />
         </g>
-        <circle cx="318" cy="220" r="11" fill={paint.turf} stroke={paint.roadEdge} strokeWidth="1.5" />
-        <path d="M313 220H323 M318 215V225" stroke={paint.label} strokeWidth="1.5" strokeLinecap="round" />
+        {/* Chapel on the roundabout island, seen from above; the entrance faces the gate (north). */}
+        <g transform={`translate(${ROUNDABOUT.x} ${ROUNDABOUT.y})`}>
+          <circle r="19" fill="#e4e3de" />
+          <rect x="-5.2" y="-13.2" width="10.4" height="5.6" fill={paint.verge} />
+          <g fill="#fbfaf7" stroke={paint.roadEdge} strokeWidth="0.8">
+            <rect x="-15.2" y="-6" width="8.4" height="10.6" />
+            <rect x="-6.8" y="-6.6" width="13.6" height="11" />
+            <rect x="6.8" y="-2.4" width="5.8" height="8.8" />
+          </g>
+          <path d="M-5.4 -5.2H5.4 M-5.4 -3.6H5.4 M-5.4 -2H5.4 M-5.4 -0.4H5.4 M-5.4 1.2H5.4 M-5.4 2.8H5.4"
+            stroke={paint.roadEdge} strokeWidth="0.5" />
+          <rect x="12.8" y="-1.9" width="1.6" height="8.9" fill="#9aa19f" />
+          <path d="M0 -12V-9 M-1.3 -11H1.3" stroke={paint.label} strokeWidth="0.8" strokeLinecap="round" />
+        </g>
       </g>}
       {showTrees && <g data-map-layer="trees">
         {treeCanopies.map(([x, y, radius]) => (
@@ -80,7 +92,7 @@ export default function CemeteryGrounds({ showRoads, showTrees }) {
       </g>
       <g fill={paint.label} stroke={paint.turf} fontSize="14" fontWeight="600" paintOrder="stroke" strokeWidth="3">
         <text x="344" y="28">Main gate</text>
-        {showRoads && <text x="386" y="205" textAnchor="middle">Roundabout</text>}
+        {showRoads && <text x="390" y="205" textAnchor="middle">Chapel</text>}
         <text x="82" y="505" textAnchor="middle">Open grounds</text>
       </g>
     </g>

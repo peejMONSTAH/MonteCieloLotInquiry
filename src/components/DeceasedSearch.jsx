@@ -63,7 +63,7 @@ export default function DeceasedSearch({ index, onSelect }) {
               onPointerEnter={() => setActive(i)}
               onClick={() => choose(person)}
               className={`flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 ${i === active ? 'bg-paper' : ''}`}>
-              <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-cream font-display text-base font-semibold text-canopy">
+              <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-cream font-display text-base font-medium text-canopy">
                 {person.name.split(' ').at(-1)[0]}
               </span>
               <span className="min-w-0 flex-1">

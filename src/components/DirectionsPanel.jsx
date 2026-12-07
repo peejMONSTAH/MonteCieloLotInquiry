@@ -22,7 +22,7 @@ export default function DirectionsPanel({ guide, onEnd, onShowRoute, onZoomLot, 
       </div>
 
       <div>
-        <h2 className="font-display text-[2.4rem] font-semibold leading-[1.05] tracking-tight text-canopy">{person.name}</h2>
+        <h2 className="font-display text-[2.4rem] font-medium leading-[1.05] text-canopy">{person.name}</h2>
         <p className="mt-2 text-sm text-muted">{formatDate(person.born)} – {formatDate(person.died)}</p>
         <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-sm shadow-soft ring-1 ring-line">
           <span className="font-semibold">Lot {lot.id}</span><span className="text-muted">Block {lot.section} · {niche ? describeNiche(niche) : `Row ${lot.row}`}</span>
@@ -32,11 +32,11 @@ export default function DirectionsPanel({ guide, onEnd, onShowRoute, onZoomLot, 
       <dl className="grid grid-cols-2 gap-2.5">
         <div className="rounded-2xl bg-canopy px-4 py-3.5 text-ivory shadow-soft">
           <dt className="text-xs text-ivory/70">Walking distance</dt>
-          <dd className="mt-1 font-display text-3xl font-semibold leading-none tabular-nums">≈ {route.meters} m</dd>
+          <dd className="mt-1 font-display text-3xl font-medium leading-none tabular-nums">≈ {route.meters} m</dd>
         </div>
         <div className="rounded-2xl border border-line bg-white px-4 py-3.5 shadow-soft">
           <dt className="text-xs text-muted">Walking time</dt>
-          <dd className="mt-1 font-display text-3xl font-semibold leading-none tabular-nums text-canopy">{route.minutes} min</dd>
+          <dd className="mt-1 font-display text-3xl font-medium leading-none tabular-nums text-canopy">{route.minutes} min</dd>
         </div>
       </dl>
 

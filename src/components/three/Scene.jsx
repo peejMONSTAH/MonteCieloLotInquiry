@@ -7,6 +7,7 @@ import { BLOCK_BOUNDS, GROUND_COLORS, MAP, ROUNDABOUT, STATUS } from '../../cons
 import { isApartment } from '../../lib/apartment';
 import { GATE } from '../../lib/navigation';
 import CemeteryGrounds, { treeCanopies } from '../CemeteryGrounds';
+import Chapel from './Chapel';
 import { SLAB_HEIGHT, WALL, lotFootprint, nichePlacement, toWorld, wallFrame } from './world';
 
 const BRASS = new THREE.Color('#b48a45');
@@ -37,7 +38,7 @@ function useGroundTexture() {
     const scale = Math.min(4, Math.floor(gl.capabilities.maxTextureSize / MAP.height));
     const markup = renderToStaticMarkup(
       <svg xmlns="http://www.w3.org/2000/svg" width={MAP.width * scale} height={MAP.height * scale}
-        viewBox={`0 0 ${MAP.width} ${MAP.height}`} fontFamily="Inter, Arial, sans-serif">
+        viewBox={`0 0 ${MAP.width} ${MAP.height}`} fontFamily="'Source Sans 3', Arial, sans-serif">
         <CemeteryGrounds showRoads showTrees={false} />
       </svg>,
     );
@@ -269,20 +270,6 @@ function Gate() {
   );
 }
 
-function Monument() {
-  const [x, z] = toWorld(ROUNDABOUT.x, ROUNDABOUT.y);
-  const stone = <meshLambertMaterial color="#efe9dc" />;
-  return (
-    <group position={[x, 0, z]} raycast={noRaycast}>
-      <mesh position={[0, 0.3, 0]} receiveShadow><cylinderGeometry args={[11.5, 11.8, 0.6, 48]} /><meshLambertMaterial color={GROUND_COLORS.verge} /></mesh>
-      <mesh position={[0, 1, 0]} castShadow><cylinderGeometry args={[4, 4.4, 1, 32]} />{stone}</mesh>
-      <mesh position={[0, 2, 0]} castShadow><boxGeometry args={[4, 1, 4]} />{stone}</mesh>
-      <mesh position={[0, 8.5, 0]} rotation-y={Math.PI / 4} castShadow><cylinderGeometry args={[0.9, 1.6, 12, 4]} />{stone}</mesh>
-      <mesh position={[0, 15.3, 0]} rotation-y={Math.PI / 4} castShadow><coneGeometry args={[0.9, 1.6, 4]} />{stone}</mesh>
-    </group>
-  );
-}
-
 // ─── Labels and markers ──────────────────────────────────────────────────────
 
 function BlockLabels({ frames, block, onSelect }) {
@@ -459,14 +446,16 @@ function CameraRig({ focusRequest, panelOpen, api, needle }) {
     return { width: size.width - target.x, height: size.height - target.y };
   }
 
-  function fly(target, position) {
+  function fly(target, position, orbit = false) {
     const ctrl = controls.current;
     if (!ctrl) return;
+    ctrl.autoRotate = false;
     if (reducedMotion()) {
       ctrl.target.copy(target);
       camera.position.copy(position);
       ctrl.update();
       flight.current = null;
+      ctrl.autoRotate = orbit;
       return;
     }
     const distance = camera.position.distanceTo(position) + ctrl.target.distanceTo(target);
@@ -474,7 +463,7 @@ function CameraRig({ focusRequest, panelOpen, api, needle }) {
       t: 0,
       duration: THREE.MathUtils.clamp(0.7 + distance / 900, 0.8, 1.6),
       fromTarget: ctrl.target.clone(), toTarget: target,
-      fromPosition: camera.position.clone(), toPosition: position,
+      fromPosition: camera.position.clone(), toPosition: position, orbit,
     };
   }
 
@@ -482,6 +471,12 @@ function CameraRig({ focusRequest, panelOpen, api, needle }) {
     const ctrl = controls.current;
     const azimuth = ctrl ? ctrl.getAzimuthalAngle() : 0;
     const view = visibleView();
+    if (request?.landmark) {
+      // The chapel, seen from the gate side so the entrance and the guide board face the camera.
+      const [x, z] = toWorld(ROUNDABOUT.x, ROUNDABOUT.y);
+      const target = new THREE.Vector3(x, 6.5, z);
+      return [target, target.clone().addScaledVector(direction(1.05, Math.PI - 0.55), 88 / Math.min(1, (view.width / view.height) * 1.2))];
+    }
     if (!request || request.reset) {
       const polar = 0.6;
       const target = new THREE.Vector3(0, 0, 34);
@@ -514,7 +509,7 @@ function CameraRig({ focusRequest, panelOpen, api, needle }) {
 
   useEffect(() => {
     const [target, position] = goal(focusRequest);
-    fly(target, position);
+    fly(target, position, Boolean(focusRequest?.landmark));
   }, [focusRequest]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -527,7 +522,7 @@ function CameraRig({ focusRequest, panelOpen, api, needle }) {
       camera.position.copy(nextPosition);
     }
     controls.current.update();
-    const stop = () => { flight.current = null; };
+    const stop = () => { flight.current = null; controls.current.autoRotate = false; };
     const ctrl = controls.current;
     ctrl.addEventListener('start', stop);
     return () => ctrl.removeEventListener('start', stop);
@@ -577,7 +572,10 @@ function CameraRig({ focusRequest, panelOpen, api, needle }) {
       camera.position.lerpVectors(current.fromPosition, current.toPosition, e);
       // Lift the camera through the middle of long flights for a gentle arc.
       camera.position.y += Math.sin(Math.PI * e) * Math.min(120, current.fromPosition.distanceTo(current.toPosition) * 0.15);
-      if (current.t >= 1) flight.current = null;
+      if (current.t >= 1) {
+        flight.current = null;
+        ctrl.autoRotate = current.orbit && !reducedMotion();
+      }
     }
     // Keep the point of interest over the grounds.
     const clampX = THREE.MathUtils.clamp(ctrl.target.x, -LIMIT.x, LIMIT.x) - ctrl.target.x;
@@ -592,12 +590,12 @@ function CameraRig({ focusRequest, panelOpen, api, needle }) {
   });
 
   return <MapControls ref={controls} makeDefault enableDamping dampingFactor={0.12} minDistance={18} maxDistance={1300}
-    maxPolarAngle={1.42} zoomSpeed={0.9} screenSpacePanning={false} />;
+    maxPolarAngle={1.42} zoomSpeed={0.9} screenSpacePanning={false} autoRotateSpeed={0.55} />;
 }
 
 // ─── Scene ───────────────────────────────────────────────────────────────────
 
-export default function Scene({ lots, filters, selectedId, block, blockFrames, hovered, onHover, onPick, onBlockSelect, route, guideLot, focusRequest, panelOpen, api, needle }) {
+export default function Scene({ onLandmark, onLandmarkHover, lots, filters, selectedId, block, blockFrames, hovered, onHover, onPick, onBlockSelect, route, guideLot, focusRequest, panelOpen, api, needle }) {
   const { ground, niches } = useMemo(() => ({
     ground: lots.filter((lot) => !isApartment(lot.section)),
     niches: lots.filter((lot) => isApartment(lot.section)),
@@ -629,7 +627,7 @@ export default function Scene({ lots, filters, selectedId, block, blockFrames, h
       <Trees />
       <Buildings />
       <Gate />
-      <Monument />
+      <Chapel onActivate={onLandmark} onHover={onLandmarkHover} />
 
       {blockFrames && !route && <BlockLabels frames={blockFrames} block={block} onSelect={onBlockSelect} />}
       {selected && <Beacon key={selected.id} {...lotAnchor(selected)} />}

@@ -50,18 +50,18 @@ export default function LotDetailsPanel({ lot, onClose, onZoom, onDirections }) 
           </button>
         </div>
         <p className="relative mt-4 text-xs font-medium uppercase tracking-[0.16em] text-muted">Block {lot.section} · {niche ? `${niche.faceName}, level ${niche.level}` : `Row ${lot.row}`}</p>
-        <h2 className="relative mt-1 font-display text-[2.6rem] font-semibold leading-none tracking-tight text-canopy">Lot {lot.id}</h2>
+        <h2 className="relative mt-1 font-display text-[2.6rem] font-medium leading-none text-canopy">Lot {lot.id}</h2>
 
         <div className="relative mt-6 rounded-2xl bg-paper px-5 py-4">
           <p className="text-xs font-medium text-muted">{lot.price === null ? 'Price' : 'Listed price'}</p>
-          <p className="mt-1 font-display text-[2rem] font-semibold leading-none tabular-nums text-ink">
+          <p className="mt-1 font-display text-[2rem] font-medium leading-none tabular-nums text-ink">
             {lot.price === null ? 'Upon request' : preciseCurrency.format(lot.price)}</p>
         </div>
 
         <section aria-labelledby="interments-heading" className="mt-3 rounded-2xl border border-line px-5 py-4">
           <div className="flex items-baseline justify-between gap-3">
             <h3 id="interments-heading" className="text-xs font-medium text-muted">Interments</h3>
-            <p className="text-sm"><span className="font-display text-2xl font-semibold leading-none tabular-nums text-ink">{lot.interments}</span>
+            <p className="text-sm"><span className="font-display text-2xl font-medium leading-none tabular-nums text-ink">{lot.interments}</span>
               <span className="text-muted"> of {capacity}</span></p>
           </div>
           <div className="mt-3"><IntermentMeter count={lot.interments} capacity={capacity} color={status.text} /></div>

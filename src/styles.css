@@ -31,6 +31,8 @@
 @layer components {
   .font-display {
     font-feature-settings: 'lnum' 1, 'pnum' 1;
+    font-optical-sizing: auto;
+    letter-spacing: -0.012em;
   }
 
   .eyebrow {

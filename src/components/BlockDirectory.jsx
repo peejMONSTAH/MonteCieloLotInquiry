@@ -22,7 +22,7 @@ export default function BlockDirectory({ lots, blocks, totals, onSelect }) {
         <div className="flex items-end justify-between gap-4">
           <div>
             <h3 id="availability-heading" className="text-sm font-medium text-muted">Available now</h3>
-            <p className="mt-1 font-display text-5xl font-semibold leading-none tracking-tight text-canopy tabular-nums">
+            <p className="mt-1 font-display text-5xl font-medium leading-none text-canopy tabular-nums">
               {totals.available.toLocaleString()}</p>
           </div>
           <p className="pb-1 text-right text-sm text-muted">of <span className="font-semibold text-ink tabular-nums">{total.toLocaleString()}</span> lots<br />across {blocks.length} blocks</p>
@@ -52,7 +52,7 @@ export default function BlockDirectory({ lots, blocks, totals, onSelect }) {
 
       <section aria-labelledby="blocks-heading">
         <div className="mb-3 flex items-baseline justify-between">
-          <h3 id="blocks-heading" className="font-display text-2xl font-semibold tracking-tight">Browse by block</h3>
+          <h3 id="blocks-heading" className="font-display text-2xl font-medium">Browse by block</h3>
           <span className="text-xs text-muted">Or select one on the map</span>
         </div>
         <ul className="grid grid-cols-2 gap-2.5">
@@ -67,7 +67,7 @@ export default function BlockDirectory({ lots, blocks, totals, onSelect }) {
                     <span>
                       <span className="block text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-muted">Block</span>
                       <span className="flex items-baseline gap-2">
-                        <span className="font-display text-[1.75rem] font-semibold leading-none tracking-tight text-canopy">{name}</span>
+                        <span className="font-display text-[1.75rem] font-medium leading-none text-canopy">{name}</span>
                         {isApartment(name) && <span className="rounded-full bg-brass-soft px-2 py-0.5 text-[0.625rem] font-semibold uppercase tracking-wider text-amber">Niche wall</span>}
                       </span>
                     </span>

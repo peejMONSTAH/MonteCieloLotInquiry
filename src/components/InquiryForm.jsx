@@ -8,7 +8,7 @@ export default function InquiryForm({ lotId, onCancel }) {
         <span aria-hidden="true" className="mx-auto grid h-10 w-10 place-items-center rounded-full bg-[#87bfa7]/25 text-[#156146]">
           <svg width="18" height="18" viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </span>
-        <p className="mt-3 font-display text-xl font-semibold text-canopy">Thank you</p>
+        <p className="mt-3 font-display text-xl font-medium text-canopy">Thank you</p>
         <p className="mt-1 text-sm text-muted">Inquiry recorded for this demo.</p>
       </div>
     );
@@ -20,7 +20,7 @@ export default function InquiryForm({ lotId, onCancel }) {
       setSubmitted(true);
     }}>
       <div>
-        <p className="font-display text-xl font-semibold text-canopy">Request information</p>
+        <p className="font-display text-xl font-medium text-canopy">Request information</p>
         <p className="mt-0.5 text-xs text-muted">Demo form. Use sample contact details.</p>
       </div>
       <label className="block text-sm font-medium">Name<input name="name" className="field mt-1.5 w-full" required maxLength={100} autoComplete="name" /></label>

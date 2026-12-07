@@ -9,8 +9,8 @@ export default {
         brass: { DEFAULT: '#a8844b', light: '#c9a96e', soft: '#f3ead9' },
       },
       fontFamily: {
-        sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        display: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+        sans: ['"Source Sans 3"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        display: ['"Newsreader Variable"', 'Newsreader', 'Georgia', 'serif'],
       },
       boxShadow: {
         soft: '0 1px 2px rgb(20 48 42 / 0.04), 0 4px 16px -4px rgb(20 48 42 / 0.08)',

@@ -133,7 +133,7 @@ export default function WallView({ block, lots, face, onFace, selectedId, filter
               <rect x={x + inset} y={y + cellH - inset - Math.max(5, cellH * 0.07)} width={cellW - inset * 2}
                 height={Math.max(5, cellH * 0.07)} fill={status.color} />
               <text x={x + cellW / 2} y={y + cellH / 2 - 2} textAnchor="middle" dominantBaseline="central"
-                fontFamily="Cormorant Garamond, Georgia, serif" fontWeight="600"
+                fontFamily="'Newsreader Variable', Newsreader, Georgia, serif" fontWeight="500"
                 fontSize={filled ? (label.length > 9 ? nameSize * 0.85 : nameSize) : nameSize * 1.6}
                 fill={filled ? '#3d4a45' : status.text}>{label}</text>
               {lot.status === 'partial' && <text x={x + cellW - inset - 4} y={y + inset + 11} textAnchor="end" fontSize="10" fontWeight="700" fill={status.text}>

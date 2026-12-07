@@ -16,12 +16,13 @@ function ControlButton({ label, onClick, children, className = '' }) {
 const icon = { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
 
 // The grounds as an interactive 3D model. Same props as the 2D CemeteryMap, plus the view toggle.
-export default function Map3D({ lots, filters, selectedId, focusRequest, onSelect, block, blockFrames, onBlockSelect, panelOpen, route, guideLot, viewToggle }) {
+export default function Map3D({ lots, filters, selectedId, focusRequest, onSelect, block, blockFrames, onBlockSelect, panelOpen, route, guideLot, viewToggle, onLandmark }) {
   const viewport = useRef(null);
   const lastPointer = useRef(null);
   const api = useRef(null);
   const needle = useRef(null);
   const [hovered, setHovered] = useState(null);
+  const [landmarkHover, setLandmarkHover] = useState(false);
   const [hint, setHint] = useState(() => !localStorage.getItem(HINT_KEY));
 
   const dismissHint = useCallback(() => {
@@ -49,7 +50,7 @@ export default function Map3D({ lots, filters, selectedId, focusRequest, onSelec
   const shift = panelOpen ? 'lg:right-[420px]' : '';
 
   return (
-    <div ref={viewport} className={`absolute inset-0 isolate overflow-hidden ${hovered ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'}`}
+    <div ref={viewport} className={`absolute inset-0 isolate overflow-hidden ${hovered || landmarkHover ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'}`}
       onPointerMove={(event) => {
         const rect = event.currentTarget.getBoundingClientRect();
         lastPointer.current = [event.clientX - rect.left, event.clientY - rect.top, rect.width];
@@ -58,9 +59,9 @@ export default function Map3D({ lots, filters, selectedId, focusRequest, onSelec
       onWheel={() => { if (hint) dismissHint(); }}>
       <Canvas shadows flat dpr={[1, 2]} camera={{ fov: FOV, near: 2, far: 6000, position: [0, 600, 600] }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
-        aria-label="3D model of the cemetery grounds. Drag to pan, right-drag to rotate, scroll to zoom."
+        aria-label="3D model of Monte Cielo Eternal Gardens. Drag to pan, right-drag to rotate, scroll to zoom."
         onPointerMissed={() => setHovered(null)}>
-        <Scene lots={lots} filters={filters} selectedId={selectedId} block={block} blockFrames={blockFrames}
+        <Scene onLandmark={onLandmark} onLandmarkHover={setLandmarkHover} lots={lots} filters={filters} selectedId={selectedId} block={block} blockFrames={blockFrames}
           hovered={hovered} onHover={onHover} onPick={onPick} onBlockSelect={onBlockSelect}
           route={route} guideLot={guideLot} focusRequest={focusRequest} panelOpen={panelOpen} api={api} needle={needle} />
       </Canvas>
@@ -102,6 +103,12 @@ export default function Map3D({ lots, filters, selectedId, focusRequest, onSelec
       )}
 
       {lotHover && <HoverCard lot={hovered} viewport={viewport} initial={lastPointer.current} />}
+      {landmarkHover && !hovered && (
+        <div role="tooltip" className="pointer-events-none absolute left-1/2 top-[76px] z-10 -translate-x-1/2 animate-fade rounded-full bg-canopy/95 px-4 py-2 text-sm text-ivory shadow-float sm:top-5">
+          <strong className="font-semibold">Chapel</strong>
+          <span className="text-ivory/75"> · Click for the visitor guide</span>
+        </div>
+      )}
       {blockHover && !route && (
         <div role="tooltip" className="pointer-events-none absolute left-1/2 top-[76px] z-10 -translate-x-1/2 animate-fade rounded-full bg-canopy/95 px-4 py-2 text-sm text-ivory shadow-float sm:top-5">
           <strong className="font-semibold">Block {hovered.section}</strong>

@@ -14,7 +14,7 @@ export default function BlockSelector({ block, counts, total, interments, onOver
       <div className="mt-3 flex items-end justify-between gap-4">
         <div>
           <p className="eyebrow">{onWall ? 'Apartment niches' : 'Lot plan'}</p>
-          <h2 className="mt-1 font-display text-5xl font-semibold leading-none tracking-tight text-canopy">Block {block}</h2>
+          <h2 className="mt-1 font-display text-5xl font-medium leading-none text-canopy">Block {block}</h2>
         </div>
         <button className="secondary-button shrink-0" type="button" onClick={onZoom}>
           <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
@@ -43,7 +43,7 @@ export default function BlockSelector({ block, counts, total, interments, onOver
             <dt className="flex items-center gap-1.5 text-xs text-muted">
               <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: STATUS[status].color }} /><span className="truncate">{STATUS[status].label}</span>
             </dt>
-            <dd className="font-display text-3xl font-semibold leading-none tabular-nums text-canopy">{counts[status]}</dd>
+            <dd className="font-display text-3xl font-medium leading-none tabular-nums text-canopy">{counts[status]}</dd>
           </div>
         ))}
       </dl>
