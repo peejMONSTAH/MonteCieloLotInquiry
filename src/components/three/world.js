@@ -7,6 +7,14 @@ import { bounds } from '../../lib/geometry';
 export const toWorld = (x, y) => [x - MAP.width / 2, y - MAP.height / 2];
 
 export const SLAB_HEIGHT = 0.5;
+export const slabHeight = (selected, hovered) => SLAB_HEIGHT * (selected ? 2.4 : hovered ? 1.7 : 1);
+
+export function gravePlate(lot) {
+  const footprint = lotFootprint(lot);
+  const depth = Math.max(0.6, Math.min(4.5, footprint.depth - 2.2));
+  return { x: footprint.x, z: footprint.north + 1.65 + depth / 2,
+    width: Math.max(0.8, footprint.width - 1.15), depth };
+}
 
 // Niche walls: a plinth, `levels` rows of niches on both long faces and a roof slab.
 export const WALL = { thickness: 6, plinth: 1.2, level: 3.6, niche: 2.9, roof: 0.8, overhang: 1.6 };

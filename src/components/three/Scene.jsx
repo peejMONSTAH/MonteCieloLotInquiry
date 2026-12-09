@@ -16,8 +16,9 @@ import { GATE } from '../../lib/navigation';
 import CemeteryGrounds, { treeCanopies } from '../CemeteryGrounds';
 import BlockFurniture from './BlockFurniture';
 import BlockLabels from './BlockLabels';
+import GraveEngravings from './GraveEngravings';
 import Chapel from './Chapel';
-import { SLAB_HEIGHT, WALL, lotFootprint, nichePlacement, toWorld, wallFrame } from './world';
+import { SLAB_HEIGHT, WALL, gravePlate, lotFootprint, nichePlacement, slabHeight, toWorld, wallFrame } from './world';
 
 const BRASS = new THREE.Color('#b48a45');
 const WHITE = new THREE.Color('#ffffff');
@@ -130,7 +131,7 @@ function LotInstances({ lots, view, place, geometry, onHover, onPick, castShadow
 
 function placeSlab(lot, dummy, selected, hovered) {
   const { x, z, width, depth } = lotFootprint(lot);
-  const height = selected ? SLAB_HEIGHT * 2.4 : hovered ? SLAB_HEIGHT * 1.7 : SLAB_HEIGHT;
+  const height = slabHeight(selected, hovered);
   dummy.position.set(x, 0, z);
   dummy.scale.set(Math.max(0.5, width - 0.8), height, Math.max(0.5, depth - 0.8));
 }
@@ -146,7 +147,7 @@ function placeNiche(lot, dummy, selected, hovered) {
 const markerGeometry = new RoundedBoxGeometry(1, 1, 1, 2, 0.12).translate(0, 0.5, 0);
 const GRANITE = ['#8f9293', '#a8a49c', '#6f7275', '#bfb9ae', '#5a5e61', '#9c968c'].map((hex) => new THREE.Color(hex));
 
-function Headstones({ lots }) {
+function Headstones({ lots, view }) {
   const mesh = useRef(null);
   const marked = useMemo(() => lots.filter((lot) => lot.interments > 0 && !isApartment(lot.section)), [lots]);
   useLayoutEffect(() => {
@@ -154,7 +155,7 @@ function Headstones({ lots }) {
     marked.forEach((lot, index) => {
       const { x, z, width, depth } = lotFootprint(lot);
       const h = hash(lot.id);
-      dummy.position.set(x, SLAB_HEIGHT, z - depth / 2 + 1.2);
+      dummy.position.set(x, slabHeight(lot.id === view.selectedId, lot.id === view.hoverLotId), z - depth / 2 + 1.2);
       dummy.rotation.set(0, ((h % 11) - 5) * 0.008, 0); // set by hand, never perfectly square
       dummy.scale.set(Math.min(2.6, width * 0.45), 1.2 + lot.interments * 0.12, 0.45);
       dummy.updateMatrix();
@@ -163,7 +164,8 @@ function Headstones({ lots }) {
     });
     mesh.current.instanceMatrix.needsUpdate = true;
     if (mesh.current.instanceColor) mesh.current.instanceColor.needsUpdate = true;
-  }, [marked]);
+    mesh.current.computeBoundingSphere();
+  }, [marked, view.selectedId, view.hoverLotId]);
   return (
     <instancedMesh ref={mesh} args={[markerGeometry, null, marked.length]} castShadow receiveShadow raycast={noRaycast}>
       <meshLambertMaterial />
@@ -511,7 +513,12 @@ function CameraRig({ focusRequest, panelOpen, api, needle, street }) {
       if (isApartment(lot.section)) {
         const { x, y, z, side } = nichePlacement(lot);
         const target = new THREE.Vector3(x, y, z);
-        return [target, target.clone().addScaledVector(direction(1.3, side * Math.PI / 2 + side * 0.3), 90)];
+        return [target, target.clone().addScaledVector(direction(1.3, side * Math.PI / 2 + side * (request.engraving ? 0.08 : 0.3)), request.engraving ? 24 : 90)];
+      }
+      if (request.engraving) {
+        const plate = gravePlate(lot);
+        const target = new THREE.Vector3(plate.x, SLAB_HEIGHT * 2.4 + 0.1, plate.z);
+        return [target, target.clone().addScaledVector(direction(0.58, 0), Math.max(18, plate.width * 3.5))];
       }
       const { x, z } = lotFootprint(lot);
       const target = new THREE.Vector3(x, 0, z);
@@ -670,7 +677,8 @@ export default function Scene({ night = false, landmarkOpen = false, onLandmark,
 
       <Ground />
       <LotInstances lots={ground} view={view} place={placeSlab} geometry={unitBox} onHover={onHover} onPick={onPick} />
-      <Headstones lots={ground} />
+      <Headstones lots={ground} view={view} />
+      <GraveEngravings lots={lots} view={view} />
       {Object.keys(BLOCK_BOUNDS).filter(isApartment).map((section) => <ApartmentWall key={section} section={section} />)}
       <LotInstances lots={niches} view={view} place={placeNiche} geometry={nicheGeometry} onHover={onHover} onPick={onPick} castShadow />
       <Trees />

@@ -3,6 +3,7 @@ import { STATUS, capacityOf } from '../constants';
 import { preciseCurrency } from '../lib/format';
 import { lifeYears } from '../lib/people';
 import { nicheOf } from '../lib/apartment';
+import { engravingNames } from '../lib/engraving';
 import IntermentMeter from './IntermentMeter';
 import InquiryForm from './InquiryForm';
 import LotShare from './LotShare';
@@ -14,7 +15,7 @@ const STATUS_NOTE = {
   candidate: 'Boundary and availability are still being verified against cemetery records.',
 };
 
-export default function LotDetailsPanel({ lot, onClose, onZoom, onDirections, onLotDirections }) {
+export default function LotDetailsPanel({ lot, onClose, onZoom, onInspect, onDirections, onLotDirections }) {
   const [inquiring, setInquiring] = useState(false);
 
   useEffect(() => {
@@ -60,6 +61,10 @@ export default function LotDetailsPanel({ lot, onClose, onZoom, onDirections, on
         </div>
 
         <div className="mt-4"><LotShare lot={lot} /></div>
+        {onInspect && engravingNames(lot).length > 0 && <button type="button"
+          className="secondary-button mt-2.5 w-full" onClick={onInspect}>
+          Read inscription
+        </button>}
 
         <section aria-labelledby="interments-heading" className="mt-3 rounded-2xl border border-line px-5 py-4">
           <div className="flex items-baseline justify-between gap-3">

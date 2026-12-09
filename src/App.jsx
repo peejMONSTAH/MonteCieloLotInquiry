@@ -468,6 +468,7 @@ export default function App() {
 
           {!adminMode && <LotDetailsPanel key={selected?.id ?? 'empty'} lot={selected} onClose={() => selectLot(null)}
             onZoom={() => setFocusRequest({ lot: selected })}
+            onInspect={is3d ? () => setFocusRequest({ lot: selected, engraving: true }) : null}
             onDirections={(index) => startGuide(people.find((person) => person.key === `${selected.id}#${index}`))}
             onLotDirections={() => startGuide(null, selected.id)} />}
         </section>
