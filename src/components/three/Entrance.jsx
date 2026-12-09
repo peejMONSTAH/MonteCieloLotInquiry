@@ -1,6 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
+import { useTexture } from '@react-three/drei';
 import LampLighting from './LampLighting';
 import { nightState } from './nightRig';
 import { lumpyGeometry, NATURAL_GROUND, surfaceTexture } from './realism';
@@ -270,8 +271,7 @@ function NameSign() {
           <meshLambertMaterial map={letters} color={i === 0 ? '#ffffff' : '#b9b9b4'} emissive={i === 0 ? '#c4c4bf' : '#2a2a28'} emissiveMap={letters} alphaTest={0.5} side={THREE.DoubleSide} />
         </mesh>
       ))}
-      {/* The logo: three flat dark-green peaks standing in the bed, left of the letters. */}
-      <LogoPeaks position={[-16.6, 0.1, 0.2]} />
+      <EntranceLogo position={[-16.6, 0.1, 0.2]} />
       <NorfolkPine position={[-10.4, 0, -1.4]} height={6.2} />
       <BedPlants />
       <SignLighting />
@@ -288,37 +288,29 @@ function NameSign() {
   );
 }
 
-// Cut-out triangles with real thickness and a soft bevel, standing on the planted bed.
-const PEAKS = [[-2.7, 3.4, 3.2], [0, 3.4, 3.45], [2.7, 3.4, 3.7]]; // [x, base width, height]
-const peakGeometry = (width, height) => {
-  const shape = new THREE.Shape();
-  shape.moveTo(-width / 2, 0);
-  shape.lineTo(width / 2, 0);
-  shape.lineTo(0, height);
-  shape.closePath();
-  return new THREE.ExtrudeGeometry(shape, { depth: 0.32, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 2 });
-};
-// The swallow on the logo, in flight towards the upper right.
-const birdGeometry = (() => {
-  // Wings in a swept chevron with a forked tail; a simple outline, so it triangulates cleanly.
-  const outline = [[-0.6, 0.15], [-0.28, -0.12], [-0.34, -0.46], [-0.02, -0.18], [0.75, 0.6], [0.15, 0.08], [-0.08, 0.04]];
-  return new THREE.ShapeGeometry(new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y))));
-})();
-
-function LogoPeaks({ position }) {
-  const geometries = useMemo(() => PEAKS.map(([, w, h]) => peakGeometry(w, h)), []);
-  useEffect(() => () => geometries.forEach((g) => g.dispose()), [geometries]);
+// Use the same official artwork as the header: its transparent cutout preserves
+// the overlapping peaks, three greens, and bird without approximating the mark.
+function EntranceLogo({ position }) {
+  const source = useTexture('/brand/monte-cielo-logo.png');
+  const logo = useMemo(() => {
+    const texture = source.clone();
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 8;
+    return texture;
+  }, [source]);
+  useEffect(() => () => logo.dispose(), [logo]);
+  const width = 9.2;
+  const height = width * source.image.height / source.image.width;
   return (
     <group position={position}>
-      {PEAKS.map(([x], i) => (
-        // Facing the road (local +z); later peaks sit slightly in front, as on the real sign.
-        <mesh key={x} geometry={geometries[i]} position={[x, 0, 0.06 * i]} castShadow raycast={noRaycast}>
-          <meshLambertMaterial color="#2d6a4b" emissive="#123222" />
+      {[0, -0.12, -0.24].map((depth, i) => (
+        <mesh key={depth} position={[0, height / 2, depth]} castShadow={i === 0} raycast={noRaycast}>
+          <planeGeometry args={[width, height]} />
+          <meshLambertMaterial map={logo} color={i === 0 ? '#ffffff' : '#607969'}
+            emissive="#ffffff" emissiveMap={logo} emissiveIntensity={i === 0 ? 0.18 : 0.02}
+            alphaTest={0.5} side={THREE.DoubleSide} />
         </mesh>
       ))}
-      <mesh geometry={birdGeometry} position={[2.75, 1.95, 0.52]} scale={0.85} raycast={noRaycast}>
-        <meshLambertMaterial color="#ffffff" emissive="#9a9a96" side={THREE.DoubleSide} />
-      </mesh>
     </group>
   );
 }
