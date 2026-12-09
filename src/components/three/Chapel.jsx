@@ -288,6 +288,9 @@ export default function Chapel({ onActivate, onHover }) {
       <YoungTree position={[15, 0.55, -5.2]} scale={1.1} />
       <YoungTree position={[-10, 0.55, 8.6]} scale={0.9} />
       <YoungTree position={[10.4, 0.55, 9.6]} />
+      <YoungTree position={[-14.8, 0.55, 0.2]} scale={0.95} />
+      <YoungTree position={[-5.5, 0.55, 11.2]} scale={0.9} />
+      <YoungTree position={[5.5, 0.55, 11.8]} scale={1.0} />
     </group>
   );
 }

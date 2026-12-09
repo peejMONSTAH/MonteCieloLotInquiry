@@ -13,6 +13,7 @@ import { BLOCK_BOUNDS, MAP, ROUNDABOUT, STATUS } from '../../constants';
 import { isApartment } from '../../lib/apartment';
 import { GATE } from '../../lib/navigation';
 import CemeteryGrounds, { treeCanopies } from '../CemeteryGrounds';
+import BlockFurniture from './BlockFurniture';
 import Chapel from './Chapel';
 import { SLAB_HEIGHT, WALL, lotFootprint, nichePlacement, toWorld, wallFrame } from './world';
 
@@ -691,6 +692,7 @@ export default function Scene({ onLandmark, onLandmarkHover, lots, filters, sele
       <Buildings />
       <Entrance onActivate={landmarks.entrance} onHover={landmarks.entranceHover} />
       <RoadKerbs />
+      <BlockFurniture />
       <Chapel onActivate={landmarks.chapel} onHover={landmarks.chapelHover} />
 
       {blockFrames && !route && <BlockLabels frames={blockFrames} block={block} onSelect={onBlockSelect} />}

@@ -37,6 +37,34 @@ const MOODS = {
   },
 };
 
+const SURROUNDING_TREES = [
+  [-40, -20, 7.2], [-34, -42, 8.0], [-24, -56, 6.8], [-44, 18, 7.5],
+  [40, -20, 7.2], [34, -42, 8.0], [24, -56, 6.8], [44, 18, 7.5],
+  [-28, 44, 7.0], [28, 44, 7.0],
+];
+
+function GroveTree({ x, z, radius, dusk }) {
+  const trunk = radius * 0.85;
+  const leaf = dusk ? '#3f6346' : '#5f8252';
+  const crown = dusk ? '#4c7352' : '#6f925f';
+  return (
+    <group position={[x, 0, z]}>
+      <mesh position={[0, trunk / 2, 0]} castShadow>
+        <cylinderGeometry args={[radius * 0.14, radius * 0.22, trunk, 7]} />
+        <meshLambertMaterial color="#5e4b3a" />
+      </mesh>
+      <mesh position={[0, trunk + radius * 0.65, 0]} castShadow receiveShadow>
+        <icosahedronGeometry args={[radius * 0.78, 1]} />
+        <meshLambertMaterial color={leaf} flatShading />
+      </mesh>
+      <mesh position={[radius * 0.35, trunk + radius * 0.45, radius * 0.2]} castShadow receiveShadow>
+        <icosahedronGeometry args={[radius * 0.56, 1]} />
+        <meshLambertMaterial color={crown} flatShading />
+      </mesh>
+    </group>
+  );
+}
+
 function ChapelStage({ mood }) {
   const [cx, cz] = toWorld(ROUNDABOUT.x, ROUNDABOUT.y);
   const spec = MOODS[mood];
@@ -75,6 +103,10 @@ function ChapelStage({ mood }) {
       <group position={[-cx, 0, -cz]}>
         <Chapel />
       </group>
+
+      {SURROUNDING_TREES.map(([tx, tz, r]) => (
+        <GroveTree key={`${tx},${tz}`} x={tx} z={tz} radius={r} dusk={mood === 'dusk'} />
+      ))}
     </>
   );
 }
