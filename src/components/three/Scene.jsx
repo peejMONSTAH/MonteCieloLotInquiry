@@ -470,7 +470,8 @@ function CameraRig({ focusRequest, panelOpen, api, needle, street }) {
   function insetTarget() {
     if (!panelOpen) return { x: 0, y: 0 };
     if (window.matchMedia('(min-width: 1024px)').matches) return { x: Math.min(400, size.width / 2), y: 0 };
-    const covered = Math.max(0, gl.domElement.getBoundingClientRect().bottom - window.innerHeight * 0.45);
+    const panelTop = document.querySelector('[data-map-panel]')?.getBoundingClientRect().top ?? window.innerHeight * 0.45;
+    const covered = Math.max(0, gl.domElement.getBoundingClientRect().bottom - panelTop);
     return { x: 0, y: Math.min(size.height / 2, covered) };
   }
 
