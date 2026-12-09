@@ -49,12 +49,19 @@ async function connect() {
   await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
   const page = {
     send, ev,
-    async open({ cinema = false, sidebar = true } = {}) {
-      await send('Page.navigate', { url: BASE });
+    async open({ cinema = false, sidebar = true, hideGroundLabels = false } = {}) {
+      const url = new URL(BASE);
+      if (hideGroundLabels) url.searchParams.set('capture-hide-ground-labels', '1');
+      await send('Page.navigate', { url: url.href });
       await sleep(1500);
       await ev(`localStorage.setItem('sidebar', '${sidebar ? 'open' : 'collapsed'}'); localStorage.setItem('map-3d-hint-seen', '1')`);
-      await send('Page.navigate', { url: BASE });
+      await send('Page.navigate', { url: url.href });
       await sleep(5500);
+      const deadline = Date.now() + 45_000;
+      while (!(await ev('Boolean(window.__capture?.controls)'))) {
+        if (Date.now() >= deadline) throw new Error(`3D capture hook did not initialize at ${BASE}`);
+        await sleep(250);
+      }
       await ev(`document.fonts.ready.then(() => true)`);
       if (cinema) await ev(`(() => { const s = document.createElement('style'); s.textContent = ${JSON.stringify(CINEMA_CSS)}; document.head.append(s); })()`);
       await sleep(600);
@@ -165,7 +172,7 @@ const CLIPS = {
   follow: {
     cinema: true, frames: 150, sidebar: false,
     async prepare(p) {
-      await p.open({ cinema: true, sidebar: false });
+      await p.open({ cinema: true, sidebar: false, hideGroundLabels: true });
       await p.type('aside input', PERSON);
       await sleep(500);
       await p.js(OPTION);
@@ -260,26 +267,38 @@ const CLIPS = {
 async function record(name) {
   const clip = CLIPS[name];
   const dir = `public/clips/${name}`;
-  fs.rmSync(dir, { recursive: true, force: true });
-  fs.mkdirSync(dir, { recursive: true });
+  const firstFrame = Number(process.env.START_FRAME ?? 0);
+  const frameFile = (frame) => `${dir}/${String(frame).padStart(4, '0')}.jpg`;
+  if (!Number.isInteger(firstFrame) || firstFrame < 0 || firstFrame >= clip.frames) {
+    throw new Error(`Invalid start frame for ${name}: ${firstFrame}`);
+  }
+  for (let frame = 0; frame < firstFrame; frame += 1) {
+    if (!fs.existsSync(frameFile(frame))) throw new Error(`Missing earlier frame: ${frameFile(frame)}`);
+  }
   const page = await connect();
   try {
     let keys = {};
     if (clip.prepare) keys = await clip.prepare(page);
     if (!clip.keepPage) await page.open({ cinema: clip.cinema, sidebar: clip.sidebar ?? !clip.cinema });
     await page.manual(true);
+    if (firstFrame === 0) fs.rmSync(dir, { recursive: true, force: true });
+    fs.mkdirSync(dir, { recursive: true });
     const started = Date.now();
     const frames = Math.min(clip.frames, Number(process.env.MAX_FRAMES ?? Infinity));
     for (let f = 0; f < frames; f += 1) {
-      if (clip.actions?.[f]) await clip.actions[f](page);
+      if (clip.actions?.[f]) {
+        await clip.actions[f](page);
+        if (f < firstFrame) await sleep(350);
+      }
+      if (f < firstFrame) continue;
       const t0 = Date.now();
       await page.setCamera(clip.camera(f, keys));
       if (!clip.cinema) await page.frame();
       const t1 = Date.now();
-      await page[clip.cinema ? 'grab' : 'shot'](`${dir}/${String(f).padStart(4, '0')}.jpg`);
+      await page[clip.cinema ? 'grab' : 'shot'](frameFile(f));
       if (process.env.PROFILE) console.log(`frame ${t1 - t0} ms, shot ${Date.now() - t1} ms`);
     }
-    console.log(`${name}: ${frames} frames in ${((Date.now() - started) / 1000).toFixed(0)} s`);
+    console.log(`${name}: ${frames - firstFrame} frames in ${((Date.now() - started) / 1000).toFixed(0)} s`);
   } finally {
     await page.close();
   }

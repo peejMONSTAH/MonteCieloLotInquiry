@@ -1,4 +1,4 @@
-import { BLOCK_BOUNDS, ROUNDABOUT, GROUND_COLORS as paint } from '../constants';
+import { BLOCK_BOUNDS, ROUNDABOUT, GROUND_COLORS } from '../constants';
 
 export const treeCanopies = [
   [34, 205, 16], [67, 190, 13], [93, 168, 11], [121, 186, 14], [143, 167, 13],
@@ -18,7 +18,9 @@ export const treeCanopies = [
 const accessRoad = 'M318 18V188 M318 252V809 M163 222H284 M352 222H600V716 M163 222V811H472 M163 427H600 M472 222V811 M556 222V690';
 const paths = 'M238 321V805 M396 226V805 M172 321H466 M172 531H466 M172 622H466 M172 716H466';
 
-export default function CemeteryGrounds({ showRoads, showTrees }) {
+// `palette` lets the 3D grounds use natural colours while the 2D plan keeps its own.
+export default function CemeteryGrounds({ showRoads, showTrees, showLabels = true, showGate = true, palette = GROUND_COLORS }) {
+  const paint = palette;
   return (
     <g data-map-layer="grounds" pointerEvents="none" aria-hidden="true">
       <defs>
@@ -85,16 +87,16 @@ export default function CemeteryGrounds({ showRoads, showTrees }) {
           </g>
         ))}
       </g>}
-      <g fill={paint.label} stroke={paint.label} strokeWidth="2" strokeLinecap="round">
+      {showGate && <g fill={paint.label} stroke={paint.label} strokeWidth="2" strokeLinecap="round">
         <rect x="302" y="17" width="5" height="13" rx="1" />
         <rect x="329" y="17" width="5" height="13" rx="1" />
         <path d="M307 22Q318 13 329 22" fill="none" />
-      </g>
-      <g fill={paint.label} stroke={paint.turf} fontSize="14" fontWeight="600" paintOrder="stroke" strokeWidth="3">
+      </g>}
+      {showLabels && <g fill={paint.label} stroke={paint.turf} fontSize="14" fontWeight="600" paintOrder="stroke" strokeWidth="3">
         <text x="344" y="28">Main gate</text>
         {showRoads && <text x="390" y="205" textAnchor="middle">Chapel</text>}
         <text x="82" y="505" textAnchor="middle">Open grounds</text>
-      </g>
+      </g>}
     </g>
   );
 }

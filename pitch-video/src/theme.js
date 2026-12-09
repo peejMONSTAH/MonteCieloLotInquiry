@@ -1,11 +1,13 @@
-import { loadFont as loadSerif } from '@remotion/google-fonts/Newsreader';
-import { loadFont as loadSans } from '@remotion/google-fonts/SourceSans3';
+import '@fontsource-variable/newsreader';
+import '@fontsource-variable/newsreader/wght-italic.css';
+import '@fontsource/source-sans-3/latin-400.css';
+import '@fontsource/source-sans-3/latin-600.css';
+import '@fontsource/source-sans-3/latin-700.css';
 import timeline from '../timeline.json';
 
 // The site's own typefaces, so the film and the product feel like one brand.
-export const serif = loadSerif('normal', { weights: ['400', '500'], subsets: ['latin'] }).fontFamily;
-loadSerif('italic', { weights: ['400'], subsets: ['latin'] });
-export const sans = loadSans('normal', { weights: ['400', '600', '700'], subsets: ['latin'] }).fontFamily;
+export const serif = '"Newsreader Variable"';
+export const sans = '"Source Sans 3"';
 
 export const color = {
   ink: '#16231f', paper: '#f6f3ec', forest: '#1f4a3f', canopy: '#14302a', deep: '#0b1b17',

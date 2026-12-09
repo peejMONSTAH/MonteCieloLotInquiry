@@ -1,9 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { useFrame, useThree } from '@react-three/fiber';
+import { StreetArrows, StreetCamera } from './StreetView';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import Entrance, { ENTRANCE_SIGN, keepRight } from './Entrance';
+import { RoadKerbs } from './Kerbs';
+import { addGrain, Field, NATURAL_GROUND, SKY, SkyDome } from './realism';
 import { Html, Line, MapControls } from '@react-three/drei';
 import * as THREE from 'three';
-import { BLOCK_BOUNDS, GROUND_COLORS, MAP, ROUNDABOUT, STATUS } from '../../constants';
+import { BLOCK_BOUNDS, MAP, ROUNDABOUT, STATUS } from '../../constants';
 import { isApartment } from '../../lib/apartment';
 import { GATE } from '../../lib/navigation';
 import CemeteryGrounds, { treeCanopies } from '../CemeteryGrounds';
@@ -12,16 +18,24 @@ import { SLAB_HEIGHT, WALL, lotFootprint, nichePlacement, toWorld, wallFrame } f
 
 const BRASS = new THREE.Color('#b48a45');
 const WHITE = new THREE.Color('#ffffff');
-const DIM = new THREE.Color(GROUND_COLORS.turf);
+const DIM = new THREE.Color(NATURAL_GROUND.turf);
+const LAWN = new THREE.Color('#7f9e66');
 const STATUS_COLORS = Object.fromEntries(Object.entries(STATUS).map(([key, { color }]) => [key, new THREE.Color(color)]));
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const unitBox = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
 const noRaycast = () => null;
 
+function hash(text) {
+  let h = 0;
+  for (let i = 0; i < text.length; i += 1) h = (h * 31 + text.charCodeAt(i)) >>> 0;
+  return h;
+}
+
 function lotColor(lot, view, target) {
   if (lot.id === view.selectedId) return target.copy(BRASS);
-  target.copy(STATUS_COLORS[lot.status]);
+  // Status colours blended into lawn, with a little lot-to-lot variation, like real turf.
+  target.copy(STATUS_COLORS[lot.status]).lerp(LAWN, 0.14).multiplyScalar(0.96 + 0.06 * ((hash(lot.id) % 100) / 100));
   if (lot.id === view.hoverLotId || lot.section === view.hoverBlock) return target.lerp(WHITE, 0.4);
   if (!view.filters.has(lot.status)) return target.lerp(DIM, 0.75);
   if (view.block && lot.section !== view.block) return target.lerp(DIM, 0.45);
@@ -36,10 +50,12 @@ function useGroundTexture() {
   const [texture, setTexture] = useState(null);
   useEffect(() => {
     const scale = Math.min(4, Math.floor(gl.capabilities.maxTextureSize / MAP.height));
+    const hideGroundLabels = import.meta.env.DEV
+      && new URLSearchParams(window.location.search).has('capture-hide-ground-labels');
     const markup = renderToStaticMarkup(
       <svg xmlns="http://www.w3.org/2000/svg" width={MAP.width * scale} height={MAP.height * scale}
         viewBox={`0 0 ${MAP.width} ${MAP.height}`} fontFamily="'Source Sans 3', Arial, sans-serif">
-        <CemeteryGrounds showRoads showTrees={false} />
+        <CemeteryGrounds showRoads showTrees={false} showLabels={!hideGroundLabels} palette={NATURAL_GROUND} showGate={false} />
       </svg>,
     );
     const url = URL.createObjectURL(new Blob([markup], { type: 'image/svg+xml' }));
@@ -50,6 +66,7 @@ function useGroundTexture() {
       canvas.width = MAP.width * scale;
       canvas.height = MAP.height * scale;
       canvas.getContext('2d').drawImage(image, 0, 0);
+      addGrain(canvas, 256); // grass and concrete grain, painted once
       URL.revokeObjectURL(url);
       made = new THREE.CanvasTexture(canvas);
       made.colorSpace = THREE.SRGBColorSpace;
@@ -68,17 +85,10 @@ function Ground() {
     <group>
       <mesh rotation-x={-Math.PI / 2} receiveShadow>
         <planeGeometry args={[MAP.width, MAP.height]} />
-        <meshLambertMaterial key={texture ? 'textured' : 'plain'} map={texture} color={texture ? '#ffffff' : GROUND_COLORS.turf} />
+        <meshLambertMaterial key={texture ? 'textured' : 'plain'} map={texture} color={texture ? '#ffffff' : NATURAL_GROUND.turf} />
       </mesh>
-      {/* The grounds as a model on a table: an earth base under the map, then a soft floor. */}
-      <mesh position={[0, -4.01, 0]} raycast={noRaycast}>
-        <boxGeometry args={[MAP.width, 8, MAP.height]} />
-        <meshLambertMaterial color="#c3cdc4" />
-      </mesh>
-      <mesh rotation-x={-Math.PI / 2} position={[0, -8.05, 0]} raycast={noRaycast} receiveShadow>
-        <planeGeometry args={[6000, 6000]} />
-        <meshLambertMaterial color="#dbe3df" />
-      </mesh>
+      {/* Lawn beyond the grounds, out to the horizon. */}
+      <group position-y={-0.55}><Field /></group>
     </group>
   );
 }
@@ -129,7 +139,10 @@ function placeNiche(lot, dummy, selected, hovered) {
   dummy.scale.set(0.5 + out, height, width);
 }
 
-// Headstones on lots with at least one interment, at the lot's north edge.
+// Granite markers on lots with at least one interment, at the lot's north edge.
+const markerGeometry = new RoundedBoxGeometry(1, 1, 1, 2, 0.12).translate(0, 0.5, 0);
+const GRANITE = ['#8f9293', '#a8a49c', '#6f7275', '#bfb9ae', '#5a5e61', '#9c968c'].map((hex) => new THREE.Color(hex));
+
 function Headstones({ lots }) {
   const mesh = useRef(null);
   const marked = useMemo(() => lots.filter((lot) => lot.interments > 0 && !isApartment(lot.section)), [lots]);
@@ -137,16 +150,20 @@ function Headstones({ lots }) {
     const dummy = new THREE.Object3D();
     marked.forEach((lot, index) => {
       const { x, z, width, depth } = lotFootprint(lot);
+      const h = hash(lot.id);
       dummy.position.set(x, SLAB_HEIGHT, z - depth / 2 + 1.2);
+      dummy.rotation.set(0, ((h % 11) - 5) * 0.008, 0); // set by hand, never perfectly square
       dummy.scale.set(Math.min(2.6, width * 0.45), 1.2 + lot.interments * 0.12, 0.45);
       dummy.updateMatrix();
       mesh.current.setMatrixAt(index, dummy.matrix);
+      mesh.current.setColorAt(index, GRANITE[h % GRANITE.length]);
     });
     mesh.current.instanceMatrix.needsUpdate = true;
+    if (mesh.current.instanceColor) mesh.current.instanceColor.needsUpdate = true;
   }, [marked]);
   return (
-    <instancedMesh ref={mesh} args={[unitBox, null, marked.length]} castShadow raycast={noRaycast}>
-      <meshLambertMaterial color="#f4f1ea" />
+    <instancedMesh ref={mesh} args={[markerGeometry, null, marked.length]} castShadow receiveShadow raycast={noRaycast}>
+      <meshLambertMaterial />
     </instancedMesh>
   );
 }
@@ -185,8 +202,25 @@ function ApartmentWall({ section }) {
 
 // ─── Scenery ─────────────────────────────────────────────────────────────────
 
-const trunkGeometry = new THREE.CylinderGeometry(0.35, 0.5, 1, 6).translate(0, 0.5, 0);
-const canopyGeometry = new THREE.IcosahedronGeometry(1, 1);
+const trunkGeometry = new THREE.CylinderGeometry(0.22, 0.42, 1, 7).translate(0, 0.5, 0);
+// An irregular, smooth canopy lobe: a sphere pushed in and out by a fixed pattern.
+const canopyGeometry = (() => {
+  const geometry = mergeVertices(new THREE.IcosahedronGeometry(1, 2));
+  const p = geometry.attributes.position;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i += 1) {
+    v.fromBufferAttribute(p, i);
+    const bump = 1 + 0.09 * (Math.sin(v.x * 5.1) + Math.sin(v.y * 4.3 + 1) + Math.sin(v.z * 6.7 + 2));
+    v.multiplyScalar(bump);
+    v.y *= v.y < 0 ? 0.7 : 1; // flatter underside
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+})();
+// Each tree is a cluster of lobes: [offset x, y, z, scale] as shares of its radius.
+const LOBES = [[0, 0.1, 0, 1], [0.48, -0.12, 0.2, 0.72], [-0.42, -0.08, -0.25, 0.7], [0.05, 0.42, -0.1, 0.62]];
+const GREENS = ['#5b7d4c', '#69895a', '#4d6e45', '#77935f', '#60824f'].map((hex) => new THREE.Color(hex));
 
 function Trees() {
   const trunks = useRef(null);
@@ -194,22 +228,27 @@ function Trees() {
   useLayoutEffect(() => {
     const dummy = new THREE.Object3D();
     const color = new THREE.Color();
-    const greens = ['#6f9a7e', '#7ea18a', '#5f8a6f', '#87a98c'].map((hex) => new THREE.Color(hex));
     treeCanopies.forEach(([mx, my, radius], index) => {
       const [x, z] = toWorld(mx, my);
       const r = radius * 0.8;
-      const trunk = Math.max(2, r * 0.7);
+      const trunk = Math.max(2.4, r * 0.8);
       dummy.position.set(x, 0, z);
       dummy.rotation.set(0, 0, 0);
-      dummy.scale.set(Math.max(1, r / 6), trunk, Math.max(1, r / 6));
+      dummy.scale.set(Math.max(1, r / 5), trunk, Math.max(1, r / 5));
       dummy.updateMatrix();
       trunks.current.setMatrixAt(index, dummy.matrix);
-      dummy.position.set(x, trunk + r * 0.75, z);
-      dummy.rotation.set(0, index * 1.7, 0);
-      dummy.scale.set(r, r * 0.9, r);
-      dummy.updateMatrix();
-      canopies.current.setMatrixAt(index, dummy.matrix);
-      canopies.current.setColorAt(index, color.copy(greens[index % greens.length]));
+      const turn = index * 1.7;
+      LOBES.forEach(([ox, oy, oz, k], lobe) => {
+        const c = Math.cos(turn);
+        const sn = Math.sin(turn);
+        dummy.position.set(x + (ox * c - oz * sn) * r, trunk + r * (0.7 + oy), z + (ox * sn + oz * c) * r);
+        dummy.rotation.set(0, turn + lobe, 0);
+        dummy.scale.setScalar(r * k);
+        dummy.updateMatrix();
+        canopies.current.setMatrixAt(index * LOBES.length + lobe, dummy.matrix);
+        color.copy(GREENS[(index + lobe) % GREENS.length]).multiplyScalar(lobe === 3 ? 1.12 : 1);
+        canopies.current.setColorAt(index * LOBES.length + lobe, color);
+      });
     });
     trunks.current.instanceMatrix.needsUpdate = true;
     canopies.current.instanceMatrix.needsUpdate = true;
@@ -218,10 +257,10 @@ function Trees() {
   return (
     <group>
       <instancedMesh ref={trunks} args={[trunkGeometry, null, treeCanopies.length]} castShadow raycast={noRaycast}>
-        <meshLambertMaterial color="#8a7458" />
+        <meshLambertMaterial color="#5e4b3a" />
       </instancedMesh>
-      <instancedMesh ref={canopies} args={[canopyGeometry, null, treeCanopies.length]} castShadow raycast={noRaycast}>
-        <meshLambertMaterial flatShading />
+      <instancedMesh ref={canopies} args={[canopyGeometry, null, treeCanopies.length * LOBES.length]} castShadow receiveShadow raycast={noRaycast}>
+        <meshLambertMaterial />
       </instancedMesh>
     </group>
   );
@@ -249,26 +288,6 @@ function Buildings() {
   });
 }
 
-function Gate() {
-  const [left] = toWorld(304.5, 0);
-  const [right, z] = toWorld(331.5, 23.5);
-  const stone = <meshLambertMaterial color="#e8e2d5" />;
-  const dark = <meshLambertMaterial color={GROUND_COLORS.label} />;
-  return (
-    <group raycast={noRaycast}>
-      {[left, right].map((x) => (
-        <group key={x} position={[x, 0, z]}>
-          <mesh position={[0, 6, 0]} castShadow><boxGeometry args={[5, 12, 5]} />{stone}</mesh>
-          <mesh position={[0, 12.5, 0]} castShadow><boxGeometry args={[6, 1, 6]} />{dark}</mesh>
-          <mesh position={[0, 13.6, 0]} castShadow><sphereGeometry args={[1.1, 16, 12]} />{stone}</mesh>
-        </group>
-      ))}
-      <mesh position={[(left + right) / 2, 11.2, z]} castShadow>
-        <boxGeometry args={[right - left - 5, 1.4, 1.2]} />{dark}
-      </mesh>
-    </group>
-  );
-}
 
 // ─── Labels and markers ──────────────────────────────────────────────────────
 
@@ -323,7 +342,7 @@ function lotAnchor(lot) {
   return { position: [x, SLAB_HEIGHT * 2.4, z], ground: SLAB_HEIGHT * 2.4 };
 }
 
-function Route({ route, lot }) {
+function Route({ route, lot, street }) {
   const flow = useRef(null);
   const casing = useRef(null);
   const core = useRef(null);
@@ -332,10 +351,8 @@ function Route({ route, lot }) {
   const pin = useRef(null);
   const pulse = useRef(null);
   const ROUTE_Y = 1.1;
-  const points = useMemo(() => route.points.map(([x, y]) => {
-    const [wx, wz] = toWorld(x, y);
-    return new THREE.Vector3(wx, ROUTE_Y, wz);
-  }), [route]);
+  const points = useMemo(() => keepRight(route.points.map(([x, y]) => toWorld(x, y)))
+    .map(([wx, wz]) => new THREE.Vector3(wx, ROUTE_Y, wz)), [route]);
   const main = route.walk ? points.slice(0, -1) : points;
   const walk = route.walk ? points.slice(-2) : null;
   const curve = useMemo(() => {
@@ -355,12 +372,12 @@ function Route({ route, lot }) {
       line.current.material.depthTest = false;
       line.current.renderOrder = 10 + index;
     });
-  }, [route]);
+  }, [route, street]);
 
   useFrame(({ clock }, delta) => {
     const t = clock.elapsedTime;
     if (flow.current) flow.current.material.dashOffset -= delta * 10;
-    if (!reducedMotion()) walker.current.position.copy(curve.getPointAt((t / seconds) % 1)).setY(ROUTE_Y + 1.4);
+    if (!reducedMotion() && walker.current) walker.current.position.copy(curve.getPointAt((t / seconds) % 1)).setY(ROUTE_Y + 1.4);
     pin.current.position.y = pinBase[1] + Math.sin(t * 2) * 0.7;
     const p = (t * 0.55) % 1;
     pulse.current.scale.setScalar(2 + p * 9);
@@ -374,23 +391,29 @@ function Route({ route, lot }) {
   const [gx, gz] = toWorld(GATE.x, GATE.y + 6);
   return (
     <group>
-      <Line ref={casing} points={main} color="#ffffff" lineWidth={12} />
-      <Line ref={core} points={main} color="#14302a" lineWidth={6} />
-      {walk && <Line ref={walkLine} points={walk} color="#14302a" lineWidth={3.5} dashed dashSize={1.2} gapSize={2.4} />}
-      <Line ref={flow} points={main} color="#e2c58f" lineWidth={2.2} dashed dashSize={1.6} gapSize={6} transparent />
-      <mesh ref={walker} position={points[0]} raycast={noRaycast} renderOrder={20}>
+      {street ? <StreetArrows route={route} /> : (
+        <>
+        <Line ref={casing} points={main} color="#ffffff" lineWidth={12} />
+        <Line ref={core} points={main} color="#14302a" lineWidth={6} />
+        {walk && <Line ref={walkLine} points={walk} color="#14302a" lineWidth={3.5} dashed dashSize={1.2} gapSize={2.4} />}
+        <Line ref={flow} points={main} color="#e2c58f" lineWidth={2.2} dashed dashSize={1.6} gapSize={6} transparent />
+        </>
+      )}
+      {!street && <mesh ref={walker} position={points[0]} raycast={noRaycast} renderOrder={20}>
         <sphereGeometry args={[2.6, 20, 16]} />
         <meshLambertMaterial color="#c9a96e" emissive="#5a4219" />
-      </mesh>
+      </mesh>}
 
       <group position={[gx, 0, gz]}>
-        <mesh position={[0, 0.5, 0]} raycast={noRaycast}><cylinderGeometry args={[4, 4, 1, 32]} /><meshLambertMaterial color="#14302a" /></mesh>
-        <Html position={[0, 3, 0]} center zIndexRange={[8, 1]}>
-          <span className="pointer-events-none select-none rounded-full bg-canopy px-3 py-1 text-xs font-semibold text-ivory shadow-float">Start</span>
-        </Html>
+        {!street && <mesh position={[0, 0.5, 0]} raycast={noRaycast}><cylinderGeometry args={[4, 4, 1, 32]} /><meshLambertMaterial color="#14302a" /></mesh>}
+        {!street && (
+          <Html position={[0, 3, 0]} center zIndexRange={[8, 1]}>
+            <span className="pointer-events-none select-none rounded-full bg-canopy px-3 py-1 text-xs font-semibold text-ivory shadow-float">Start</span>
+          </Html>
+        )}
       </group>
 
-      <group ref={pin} position={pinBase} scale={1.7}>
+      <group ref={pin} position={pinBase} scale={street ? 0.5 : 1.7}>
         <mesh position={[0, 2.2, 0]} rotation-x={Math.PI} raycast={noRaycast} castShadow>
           <coneGeometry args={[2, 4.4, 24]} />
           <meshLambertMaterial color="#14302a" />
@@ -430,7 +453,7 @@ function fitDistance(width, depth, polar, view) {
 
 // Moves the camera smoothly to focus requests, keeps the view clear of the details panel
 // and exposes zoom, rotate and reset to the overlay buttons.
-function CameraRig({ focusRequest, panelOpen, api, needle }) {
+function CameraRig({ focusRequest, panelOpen, api, needle, street }) {
   const controls = useRef(null);
   const { camera, size, gl, get } = useThree();
   const flight = useRef(null);
@@ -480,6 +503,11 @@ function CameraRig({ focusRequest, panelOpen, api, needle }) {
       const [x, z] = toWorld(ROUNDABOUT.x, ROUNDABOUT.y);
       const target = new THREE.Vector3(x, 6.5, z);
       return [target, target.clone().addScaledVector(direction(1.05, Math.PI - 0.55), 88 / Math.min(1, (view.width / view.height) * 1.2))];
+    }
+    if (request?.entrance) {
+      // The MONTE CIELO sign, seen from the highway as a visitor arrives; no orbit.
+      const target = new THREE.Vector3(ENTRANCE_SIGN[0], 4, ENTRANCE_SIGN[1]);
+      return [target, target.clone().add(new THREE.Vector3(0, 17, -78).multiplyScalar(1 / Math.min(1, (view.width / view.height) * 1.2)))];
     }
     if (!request || request.reset) {
       const polar = 0.6;
@@ -577,6 +605,13 @@ function CameraRig({ focusRequest, panelOpen, api, needle }) {
     camera.aspect = fullWidth / fullHeight;
     camera.setViewOffset(fullWidth, fullHeight, inset.current.x, inset.current.y, plane.width, plane.height);
 
+    // Street view drives the camera itself (StreetCamera); the rig only keeps the panel inset.
+    if (street) {
+      flight.current = null;
+      ctrl.autoRotate = false;
+      camera.updateProjectionMatrix();
+      return;
+    }
     const manual = import.meta.env.DEV && window.__capture?.manual;
     if (manual) {
       flight.current = null;
@@ -607,13 +642,21 @@ function CameraRig({ focusRequest, panelOpen, api, needle }) {
     if (needle.current) needle.current.style.transform = `rotate(${THREE.MathUtils.radToDeg(ctrl.getAzimuthalAngle())}deg)`;
   });
 
-  return <MapControls ref={controls} makeDefault enableDamping dampingFactor={0.12} minDistance={18} maxDistance={1300}
+  return <MapControls ref={controls} makeDefault enabled={!street} enableDamping dampingFactor={0.12} minDistance={18} maxDistance={1300}
     maxPolarAngle={1.42} zoomSpeed={0.9} screenSpacePanning={false} autoRotateSpeed={0.55} />;
 }
 
 // ─── Scene ───────────────────────────────────────────────────────────────────
 
-export default function Scene({ onLandmark, onLandmarkHover, lots, filters, selectedId, block, blockFrames, hovered, onHover, onPick, onBlockSelect, route, guideLot, focusRequest, panelOpen, api, needle }) {
+export default function Scene({ onLandmark, onLandmarkHover, lots, filters, selectedId, block, blockFrames, hovered, onHover, onPick, onBlockSelect, route, guideLot, focusRequest, panelOpen, api, needle, street }) {
+  // Stable landmark handlers, so the memoised entrance does not re-render with every scene update.
+  const landmarkProps = useRef({});
+  landmarkProps.current = { onLandmark, onLandmarkHover };
+  const landmarks = useMemo(() => {
+    const open = (kind) => () => landmarkProps.current.onLandmark?.(kind);
+    const hover = (kind) => (on) => landmarkProps.current.onLandmarkHover?.(on ? kind : null);
+    return { chapel: open('chapel'), entrance: open('entrance'), chapelHover: hover('chapel'), entranceHover: hover('entrance') };
+  }, []);
   const { ground, niches } = useMemo(() => ({
     ground: lots.filter((lot) => !isApartment(lot.section)),
     niches: lots.filter((lot) => isApartment(lot.section)),
@@ -629,10 +672,12 @@ export default function Scene({ onLandmark, onLandmarkHover, lots, filters, sele
 
   return (
     <>
-      <color attach="background" args={['#dfe8ea']} />
-      <fog attach="fog" args={['#dfe8ea', 2600, 6000]} />
-      <hemisphereLight args={['#ffffff', '#b7c4b5', 1.9]} />
-      <directionalLight position={[-260, 420, 300]} intensity={1.5} castShadow
+      <color attach="background" args={[SKY.horizon]} />
+      <fog attach="fog" args={[SKY.horizon, 2200, 5200]} />
+      <SkyDome />
+      {/* Daylight: a blue sky and lawn-bounced fill, and a warm, slightly low sun for long shadows. */}
+      <hemisphereLight args={['#e2efff', '#7e8c66', 1.6]} />
+      <directionalLight position={[-330, 330, 260]} intensity={1.85} color="#fff1db" castShadow
         shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.6}
         shadow-camera-left={-460} shadow-camera-right={460} shadow-camera-top={460} shadow-camera-bottom={-460}
         shadow-camera-near={50} shadow-camera-far={1400} />
@@ -644,13 +689,15 @@ export default function Scene({ onLandmark, onLandmarkHover, lots, filters, sele
       <LotInstances lots={niches} view={view} place={placeNiche} geometry={nicheGeometry} onHover={onHover} onPick={onPick} castShadow />
       <Trees />
       <Buildings />
-      <Gate />
-      <Chapel onActivate={onLandmark} onHover={onLandmarkHover} />
+      <Entrance onActivate={landmarks.entrance} onHover={landmarks.entranceHover} />
+      <RoadKerbs />
+      <Chapel onActivate={landmarks.chapel} onHover={landmarks.chapelHover} />
 
       {blockFrames && !route && <BlockLabels frames={blockFrames} block={block} onSelect={onBlockSelect} />}
       {selected && <Beacon key={selected.id} {...lotAnchor(selected)} />}
-      {route && <Route key={route.points.join()} route={route} lot={guideLot} />}
-      <CameraRig focusRequest={focusRequest} panelOpen={panelOpen} api={api} needle={needle} />
+      {route && <Route key={route.points.join()} route={route} lot={guideLot} street={Boolean(street)} />}
+      {route && street && <StreetCamera route={route} walk={street.walk} onProgress={street.onProgress} />}
+      <CameraRig focusRequest={focusRequest} panelOpen={panelOpen} api={api} needle={needle} street={Boolean(street && route)} />
     </>
   );
 }

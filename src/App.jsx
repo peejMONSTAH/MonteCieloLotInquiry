@@ -11,7 +11,9 @@ import SearchBox from './components/SearchBox';
 import SiteHeader from './components/SiteHeader';
 import StatusFilter from './components/StatusFilter';
 import VisitorGuide from './components/VisitorGuide';
+import EntranceGuide from './components/EntranceGuide';
 import WallView from './components/WallView';
+import IntroPage from './components/IntroPage';
 import AdminDrawingTool, { useAdminDrawing } from './components/admin/AdminDrawingTool';
 import { STATUS, WALL_FACES } from './constants';
 import { isApartment, nicheOf } from './lib/apartment';
@@ -23,6 +25,14 @@ import { buildPeopleIndex } from './lib/people';
 const Map3D = lazy(() => import('./components/three/Map3D'));
 const adminMode = new URLSearchParams(window.location.search).get('admin') === '1';
 const SIDEBAR_KEY = 'sidebar';
+const DIRECTORY_HASH = '#directory';
+
+function initialView() {
+  if (adminMode) return 'directory';
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('view') === 'directory' || window.location.hash === DIRECTORY_HASH) return 'directory';
+  return 'intro';
+}
 
 function supportsWebGL() {
   try {
@@ -62,13 +72,22 @@ export default function App() {
   const [selectedId, setSelectedId] = useState(null);
   const [focusRequest, setFocusRequest] = useState(null);
   const [guide, setGuide] = useState(null);
+  const [streetRoute, setStreetRoute] = useState(null); // the route being walked in street view
   const [wall, setWall] = useState(null);
   const [webgl, setWebgl] = useState(supportsWebGL);
-  const [visitorGuide, setVisitorGuide] = useState(false);
+  const [visitorGuide, setVisitorGuide] = useState(null); // the landmark whose guide is open: 'chapel' or 'entrance'
   const [finderRequest, setFinderRequest] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem(SIDEBAR_KEY) !== 'collapsed');
+  const [view, setView] = useState(initialView);
   const is3d = webgl && !adminMode;
   const admin = useAdminDrawing();
+
+  useEffect(() => {
+    if (adminMode) return;
+    const sync = () => setView(window.location.hash === DIRECTORY_HASH ? 'directory' : 'intro');
+    window.addEventListener('hashchange', sync);
+    return () => window.removeEventListener('hashchange', sync);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -79,7 +98,7 @@ export default function App() {
 
   const selectLot = useCallback((id) => {
     setSelectedId(id);
-    if (id) setVisitorGuide(false);
+    if (id) setVisitorGuide(null);
   }, []);
   const blocks = useMemo(() => [...new Set(lots?.map((lot) => lot.section))].sort(), [lots]);
   const blockFrames = useMemo(() => Object.fromEntries(blocks.map((name) => [
@@ -94,6 +113,7 @@ export default function App() {
   const detailsOpen = Boolean(selected && !adminMode);
   const guideOpen = visitorGuide && !selected && !adminMode;
   const panelOpen = detailsOpen || guideOpen;
+  const streetView = Boolean(guide && is3d && streetRoute === guide.route);
 
   function updateLots(next) {
     setLots(next);
@@ -112,15 +132,20 @@ export default function App() {
     localStorage.setItem(SIDEBAR_KEY, open ? 'open' : 'collapsed');
   }
 
-  // The chapel on the roundabout: fly to it and open the visitor guide.
-  function openVisitorGuide() {
+  // A landmark was clicked. The chapel: fly round it and open the visitor guide.
+  // The entrance sign: frame it from the highway (no orbit) and open the entrance information.
+  function openVisitorGuide(kind = 'chapel') {
     setSelectedId(null);
-    setVisitorGuide(true);
-    setFocusRequest({ landmark: true });
+    setVisitorGuide(kind);
+    setFocusRequest(kind === 'entrance' ? { entrance: true } : { landmark: true });
   }
 
   function guideAction(action) {
-    setVisitorGuide(false);
+    if (action === 'chapel') {
+      openVisitorGuide('chapel');
+      return;
+    }
+    setVisitorGuide(null);
     if (action === 'explore') {
       chooseBlock('');
       return;
@@ -143,7 +168,7 @@ export default function App() {
   }
 
   function chooseBlock(section) {
-    setVisitorGuide(false);
+    setVisitorGuide(null);
     setGuide(null);
     setWall(isApartment(section) && !adminMode && !is3d ? { face: 0 } : null);
     setBlock(section);
@@ -153,7 +178,7 @@ export default function App() {
   }
 
   function findLot(id) {
-    setVisitorGuide(false);
+    setVisitorGuide(null);
     const lot = lots.find((item) => item.id === id);
     setGuide(null);
     setWall(isApartment(lot.section) && !adminMode && !is3d ? { face: nicheOf(lot).face } : null);
@@ -177,10 +202,18 @@ export default function App() {
     setFocusRequest({ box: { left, right, top, bottom } });
   }
 
+  // Street view: walk the current route at eye height (3D only). Leaving it shows the whole route.
+  function setStreetView(on) {
+    if (!guide) return;
+    setStreetRoute(on ? guide.route : null);
+    if (on) document.querySelector('section[aria-label="Cemetery map"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    else showRoute(guide.route);
+  }
+
   // Walking directions from the main gate to a lot: for a person (from the name search or the
   // lot's list of those interred) or for the lot itself.
   function startGuide(person, lotId = person.lotId) {
-    setVisitorGuide(false);
+    setVisitorGuide(null);
     const lot = lots.find((item) => item.id === lotId);
     const route = routeToLot(lot, centroid(lot.points));
     if (!route) return;
@@ -204,6 +237,22 @@ export default function App() {
     });
   }
 
+  function openDirectory(after) {
+    setView('directory');
+    if (window.location.hash !== DIRECTORY_HASH) window.location.hash = DIRECTORY_HASH;
+    window.scrollTo({ top: 0 });
+    after?.();
+  }
+
+  function returnHome() {
+    setStreetRoute(null);
+    setView('intro');
+    if (window.location.hash === DIRECTORY_HASH) {
+      window.history.pushState(null, '', window.location.pathname + window.location.search);
+    }
+    window.scrollTo({ top: 0 });
+  }
+
   const search = <SearchBox key={block} lots={block ? blockLots : lots} onSelect={findLot}
     scope={block ? `Block ${block}` : 'all blocks'} />;
 
@@ -214,8 +263,9 @@ export default function App() {
     sidebar = null;
   } else if (guide && !adminMode) {
     sidebar = <DirectionsPanel key={guide.person?.key ?? guide.lot.id} guide={guide} onEnd={() => chooseBlock('')}
-      onShowRoute={() => showRoute(guide.route)} onZoomLot={() => setFocusRequest({ lot: guide.lot })}
-      onViewLot={() => { selectLot(guide.lot.id); setFocusRequest({ lot: guide.lot }); }}
+      onStreetView={is3d ? () => setStreetView(true) : null}
+      onShowRoute={() => { setStreetRoute(null); showRoute(guide.route); }} onZoomLot={() => { setStreetRoute(null); setFocusRequest({ lot: guide.lot }); }}
+      onViewLot={() => { setStreetRoute(null); selectLot(guide.lot.id); setFocusRequest({ lot: guide.lot }); }}
       onShowNiche={isApartment(guide.lot.section) ? () => { selectLot(guide.lot.id); openWall(nicheOf(guide.lot).face); } : null} />;
   } else if (adminMode) {
     sidebar = <div className="space-y-6 p-5 sm:p-7">
@@ -260,9 +310,29 @@ export default function App() {
   const stageEyebrow = guide ? `Route · ${guide.route.meters} m` : wallShown ? 'Apartment niches'
     : block ? 'Lot plan' : 'Interactive map';
 
+  if (view === 'intro' && !adminMode) {
+    return (
+      <IntroPage
+        lots={lots}
+        blocks={blocks}
+        totals={totals}
+        people={people}
+        onOpenDirectory={() => openDirectory()}
+        onSelectPerson={(person) => openDirectory(() => lots && startGuide(person))}
+        onSelectLot={(lotId) => openDirectory(() => lots && findLot(lotId))}
+        onSelectBlock={(section) => openDirectory(() => lots && chooseBlock(section))}
+        onOpenLandmark={(kind) => openDirectory(() => openVisitorGuide(kind))}
+        onOpenFinder={(tab) => openDirectory(() => {
+          toggleSidebar(true);
+          setFinderRequest({ tab, at: Date.now() });
+        })}
+      />
+    );
+  }
+
   return (
     <div className="flex min-h-dvh flex-col lg:h-dvh">
-      <SiteHeader available={totals.available} />
+      <SiteHeader available={totals.available} onHome={adminMode ? null : returnHome} />
       <main className={`flex flex-1 flex-col lg:grid lg:min-h-0 lg:transition-[grid-template-columns] lg:duration-300 lg:ease-out motion-reduce:transition-none ${sidebarOpen ? 'lg:grid-cols-[400px_minmax(0,1fr)] xl:grid-cols-[440px_minmax(0,1fr)]' : 'lg:grid-cols-[0px_minmax(0,1fr)]'} ${panelOpen ? 'pb-[55dvh] lg:pb-0' : ''}`}>
         <aside id="sidebar" aria-label="Map controls" className={`scroll-slim order-2 min-w-0 bg-paper lg:order-1 lg:overflow-y-auto lg:overflow-x-hidden lg:border-line lg:transition-[visibility] lg:duration-300 ${sidebarOpen ? 'lg:border-r' : 'lg:invisible'}`}>
           {/* Fixed width, so the content slides out of view instead of rewrapping while the sidebar closes. */}
@@ -281,7 +351,8 @@ export default function App() {
               <span className="glass animate-pulse rounded-full px-4 py-2">Building the 3D grounds…</span></div>}>
               <Map3D lots={lots} filters={filters} selectedId={selectedId} focusRequest={focusRequest}
                 onSelect={selectLot} block={block} blockFrames={blockFrames} onBlockSelect={chooseBlock}
-                panelOpen={panelOpen} route={guide?.route} guideLot={guide?.lot} onLandmark={openVisitorGuide} />
+                panelOpen={panelOpen} route={guide?.route} guideLot={guide?.lot} onLandmark={openVisitorGuide}
+                streetView={streetView} onStreetView={setStreetView} />
             </Suspense>
           </MapFallback>}
           {lots && !is3d && <CemeteryMap lots={lots} filters={filters} selectedId={selectedId}
@@ -293,7 +364,7 @@ export default function App() {
             onFace={(face) => setWall({ face })} selectedId={selectedId} filters={filters} onSelect={selectLot}
             onClose={closeWall} panelOpen={detailsOpen} />}
 
-          <div className="glass pointer-events-auto absolute left-3 top-3 z-10 flex items-center gap-3 rounded-2xl py-2.5 pl-4 pr-2.5 sm:left-5 sm:top-5 lg:pl-2.5">
+          <div className={`glass pointer-events-auto absolute left-3 top-3 z-10 items-center gap-3 rounded-2xl py-2.5 pl-4 pr-2.5 sm:left-5 sm:top-5 lg:pl-2.5 ${streetView ? 'hidden' : 'flex'}`}>
             <button type="button" aria-controls="sidebar" aria-expanded={sidebarOpen}
               aria-label={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'} title={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
               onClick={() => toggleSidebar()}
@@ -313,11 +384,13 @@ export default function App() {
               onClick={() => chooseBlock('')}>All blocks</button>}
           </div>
 
-          {lots && visibleStatuses.length > 0 && <div className="glass pointer-events-auto absolute bottom-3 left-3 z-10 hidden rounded-2xl px-4 py-3 sm:block sm:bottom-5 sm:left-5">
+          {lots && !streetView && visibleStatuses.length > 0 && <div className="glass pointer-events-auto absolute bottom-3 left-3 z-10 hidden rounded-2xl px-4 py-3 sm:block sm:bottom-5 sm:left-5">
             <Legend statuses={visibleStatuses} />
           </div>}
 
-          {guideOpen && <VisitorGuide onClose={() => setVisitorGuide(false)} onAction={guideAction} />}
+          {guideOpen && visitorGuide === 'chapel' && <VisitorGuide onClose={() => setVisitorGuide(null)} onAction={guideAction} />}
+          {guideOpen && visitorGuide === 'entrance' && <EntranceGuide totals={totals} blocks={blocks.length}
+            onClose={() => setVisitorGuide(null)} onAction={guideAction} />}
 
           {!adminMode && <LotDetailsPanel key={selected?.id ?? 'empty'} lot={selected} onClose={() => selectLot(null)}
             onZoom={() => setFocusRequest({ lot: selected })}
