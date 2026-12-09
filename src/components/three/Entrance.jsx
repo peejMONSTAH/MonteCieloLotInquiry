@@ -1,5 +1,8 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { useFrame } from '@react-three/fiber';
+import LampLighting from './LampLighting';
+import { nightState } from './nightRig';
 import { lumpyGeometry, NATURAL_GROUND, surfaceTexture } from './realism';
 import { KERB_HALF, KerbBlocks, kerbArc, kerbLine } from './Kerbs';
 
@@ -271,6 +274,7 @@ function NameSign() {
       <LogoPeaks position={[-16.6, 0.1, 0.2]} />
       <NorfolkPine position={[-10.4, 0, -1.4]} height={6.2} />
       <BedPlants />
+      <SignLighting />
       {/* Bed soil, and the blue-grey pebble strip along the front of the letters. */}
       <mesh position={[-3.5, 0.05, 1.2]} receiveShadow raycast={noRaycast}>
         <boxGeometry args={[37, 0.1, 4.6]} />
@@ -908,12 +912,19 @@ function Fence() {
 const LAMPS = [
   [CX - 44, -455, 0], [CX - 42, -425, 0], [CX + 44, -455, Math.PI], [CX + 42, -425, Math.PI],
   [CX - 13.5, -396, 0], [CX + 13.5, -396, Math.PI], [CX - 13, -340, 0], [CX + 13, -300, Math.PI], [CX - 13, -250, 0],
+  [CX - 21, -404, 0], [CX + 21, -404, Math.PI],
 ];
+const GATE_LIGHT_ANCHORS = LAMPS.map(([x, z, facing]) => [x + Math.cos(facing) * 1.7, 11.5, z]);
 
 function Lamps() {
+  const bulbs = useRef([]);
+  useFrame(() => {
+    bulbs.current.forEach((material) => { if (material) material.emissiveIntensity = nightState.lampGlow * 3; });
+  });
   return (
     <group>
-      {LAMPS.map(([x, z, facing]) => (
+      <LampLighting anchors={GATE_LIGHT_ANCHORS} lightCount={3} power={350} radius={35} groundY={Y + 0.04} />
+      {LAMPS.map(([x, z, facing], i) => (
         <group key={`${x},${z}`} position={[x, 0, z]} rotation-y={facing}>
           <mesh position={[0, 6, 0]} castShadow raycast={noRaycast}>
             <cylinderGeometry args={[0.1, 0.16, 12, 8]} />
@@ -927,6 +938,10 @@ function Lamps() {
             <boxGeometry args={[0.9, 0.18, 0.4]} />
             <meshLambertMaterial color="#5d6366" />
           </mesh>
+          <mesh position={[1.7, 11.54, 0]} raycast={noRaycast}>
+            <boxGeometry args={[0.76, 0.04, 0.33]} />
+            <meshLambertMaterial ref={(material) => { bulbs.current[i] = material; }} color="#e6e2d5" emissive="#ffe1a0" emissiveIntensity={0} />
+          </mesh>
           <mesh position={[0, 12.4, 0]} rotation-z={0.35} castShadow raycast={noRaycast}>
             <boxGeometry args={[1.6, 0.08, 1]} />
             <meshLambertMaterial color="#26323a" />
@@ -935,6 +950,44 @@ function Lamps() {
       ))}
     </group>
   );
+}
+
+// In the sign's local frame, +Z faces the highway. Dedicated targets keep the
+// beams on the lettering and mountain logo even when the entrance is moved.
+function SignLighting() {
+  const fixtures = useMemo(() => [-8, 1, 10, -16.6].map((x, i) => {
+    const position = new THREE.Vector3(x, 0.8, 7.5);
+    const target = new THREE.Object3D();
+    target.position.set(x, i === 3 ? 2.5 : 2.2, 0.2);
+    const direction = target.position.clone().sub(position).normalize();
+    return { position, target, rotation: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction) };
+  }), []);
+  const lights = useRef([]);
+  const lenses = useRef([]);
+  useFrame(() => {
+    fixtures.forEach((_, i) => {
+      if (lights.current[i]) lights.current[i].intensity = nightState.spotGlow * (i === 3 ? 160 : 100);
+      if (lenses.current[i]) lenses.current[i].emissiveIntensity = nightState.spotGlow * 3;
+    });
+  });
+  return fixtures.map(({ position, target, rotation }, i) => (
+    <group key={i}>
+      <primitive object={target} />
+      <spotLight ref={(light) => { lights.current[i] = light; }} position={position} target={target}
+        color={i === 3 ? '#fff0ce' : '#ffdfa9'} intensity={0} angle={i === 3 ? 0.62 : 0.56}
+        penumbra={0.8} distance={22} decay={2} />
+      <group position={position} quaternion={rotation}>
+        <mesh raycast={noRaycast}>
+          <cylinderGeometry args={[0.27, 0.19, 0.5, 12]} />
+          <meshLambertMaterial color="#343c39" />
+        </mesh>
+        <mesh position-y={0.26} raycast={noRaycast}>
+          <cylinderGeometry args={[0.22, 0.22, 0.025, 12]} />
+          <meshLambertMaterial ref={(material) => { lenses.current[i] = material; }} color="#ded6c2" emissive="#ffe3aa" emissiveIntensity={0} />
+        </mesh>
+      </group>
+    </group>
+  ));
 }
 
 // The centre island: kerbed, raised lawn with rounded noses, planted with clipped hedges, crotons and foxtail palms.
@@ -1026,19 +1079,6 @@ function Entrance({ onActivate, onHover }) {
       <Gatehouses />
       <AvenueMedian />
       <NorfolkPine position={[CX + 4.5, 0.4, -416.5]} height={7} />
-      {/* Small ground spotlights in the island's lawn, aimed up at the sign. */}
-      {[-22, -9, 4, 17].map((x) => (
-        <group key={x} position={[CX + x, TOP, CZ + 3]}>
-          <mesh position={[0, 0.25, 0]} raycast={noRaycast}>
-            <cylinderGeometry args={[0.05, 0.05, 0.5, 5]} />
-            <meshLambertMaterial color={COLORS.iron} />
-          </mesh>
-          <mesh position={[0, 0.55, 0.05]} rotation-x={-0.5} raycast={noRaycast}>
-            <cylinderGeometry args={[0.12, 0.1, 0.3, 8]} />
-            <meshLambertMaterial color="#3a3f40" />
-          </mesh>
-        </group>
-      ))}
       <Fence />
       <Lamps />
     </group>

@@ -263,7 +263,7 @@ function YoungTree({ position, scale = 1 }) {
   );
 }
 
-export default function Chapel({ onActivate, onHover }) {
+export default function Chapel({ onActivate, onHover, nightLighting = false }) {
   const [x, z] = toWorld(ROUNDABOUT.x, ROUNDABOUT.y);
   const deck = 7.3; // roof deck level of the hall and wing
   return (
@@ -281,7 +281,7 @@ export default function Chapel({ onActivate, onHover }) {
       <Bollards />
 
       <group position={[0, 0.4, 0]}>
-        <ChapelBuilding />
+        <ChapelBuilding nightLighting={nightLighting} />
       </group>
 
       <YoungTree position={[-9.5, 0.55, -9.2]} />

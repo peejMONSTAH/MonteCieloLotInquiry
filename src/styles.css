@@ -75,6 +75,62 @@
     @apply h-11 cursor-pointer accent-canopy;
   }
 
+  .day-night-toggle {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 9px;
+    padding: 6px 12px;
+    border: 1px solid rgb(255 255 255 / 70%);
+    border-radius: 999px;
+    background: rgb(255 255 255 / 94%);
+    color: #43554a;
+    font-size: 0.875rem;
+    font-weight: 600;
+    box-shadow: 0 3px 16px rgb(14 34 29 / 15%);
+    transition: background-color 300ms, color 300ms, border-color 300ms;
+  }
+
+  .day-night-track {
+    display: block;
+    width: 52px;
+    height: 28px;
+    padding: 3px;
+    border-radius: 999px;
+    background: #d8e9ef;
+    transition: background-color 300ms;
+  }
+
+  .day-night-thumb {
+    display: grid;
+    width: 22px;
+    height: 22px;
+    place-items: center;
+    border-radius: 50%;
+    background: #fff2c7;
+    color: #946222;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 15%);
+    transition: transform 300ms, background-color 300ms;
+  }
+
+  .day-night-toggle.is-night {
+    border-color: #536481;
+    background: #17263e;
+    color: #e4ecfa;
+  }
+
+  .is-night .day-night-track { background: #394d70; }
+  .is-night .day-night-thumb {
+    transform: translateX(24px);
+    background: #e3edff;
+    color: #324d7a;
+  }
+
+  @media (max-width: 359px) {
+    .day-night-toggle > span:first-child,
+    .day-night-toggle > span:last-child { display: none; }
+  }
+
   .map-lot[role="button"] {
     @apply cursor-pointer;
   }

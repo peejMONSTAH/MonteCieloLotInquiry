@@ -5,6 +5,7 @@ import Scene, { FOV } from './Scene';
 import { newWalk, StreetOverlay } from './StreetView';
 
 const HINT_KEY = 'map-3d-hint-seen';
+const NIGHT_KEY = 'monte-cielo-night';
 
 function ControlButton({ label, onClick, children, className = '' }) {
   return (
@@ -25,6 +26,13 @@ export default function Map3D({ lots, filters, selectedId, focusRequest, onSelec
   const [hovered, setHovered] = useState(null);
   const [landmarkHover, setLandmarkHover] = useState(null); // 'chapel', 'entrance' or null
   const [hint, setHint] = useState(() => !localStorage.getItem(HINT_KEY));
+  const [night, setNight] = useState(() => {
+    try { return localStorage.getItem(NIGHT_KEY) === '1'; } catch { return false; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem(NIGHT_KEY, night ? '1' : '0'); } catch { /* The view still works without storage. */ }
+  }, [night]);
+  const toggleNight = () => setNight((current) => !current);
   // Street view: the walk's live state is shared with the 3D camera; the overlay re-renders
   // from `walkView`, which the camera reports about ten times a second.
   const walk = useRef(newWalk());
@@ -90,7 +98,7 @@ export default function Map3D({ lots, filters, selectedId, focusRequest, onSelec
         gl={{ antialias: true, powerPreference: 'high-performance' }}
         aria-label="3D model of Monte Cielo Eternal Gardens. Drag to pan, right-drag to rotate, scroll to zoom."
         onPointerMissed={() => setHovered(null)}>
-        <Scene onLandmark={onLandmark} onLandmarkHover={setLandmarkHover} lots={lots} filters={filters} selectedId={selectedId} block={block} blockFrames={blockFrames}
+        <Scene night={night} onLandmark={onLandmark} onLandmarkHover={setLandmarkHover} lots={lots} filters={filters} selectedId={selectedId} block={block} blockFrames={blockFrames}
           hovered={hovered} onHover={onHover} onPick={onPick} onBlockSelect={onBlockSelect}
           route={route} guideLot={guideLot} focusRequest={focusRequest} panelOpen={panelOpen} api={api} needle={needle} street={streetProps} />
       </Canvas>
@@ -106,8 +114,21 @@ export default function Map3D({ lots, filters, selectedId, focusRequest, onSelec
           Walk it in street view
         </button>
       )}
-      <div className={`absolute right-3 top-3 z-10 flex flex-col items-end gap-2 transition-[right] duration-300 sm:right-5 sm:top-5 ${shift} ${street ? 'hidden' : ''}`}>
-        <div className="glass flex flex-col overflow-hidden rounded-xl" role="group" aria-label="3D view controls">
+      <div className={`absolute right-3 top-3 z-10 flex flex-col items-end gap-2 transition-[right] duration-300 sm:right-5 sm:top-5 ${shift}`}>
+        <button type="button" role="switch" aria-label="Night mode" aria-checked={night}
+          title={night ? 'Switch to day' : 'Switch to night'} onClick={toggleNight}
+          className={`day-night-toggle ${night ? 'is-night' : ''}`}>
+          <span>Day</span>
+          <span className="day-night-track" aria-hidden="true">
+            <span className="day-night-thumb">
+              <svg {...icon}>
+                {night ? <path d="M12.9 10.2A5.4 5.4 0 0 1 5.8 3.1a5.4 5.4 0 1 0 7.1 7.1Z" /> : <><circle cx="8" cy="8" r="2.7" /><path d="M8 1v1M8 14v1M1 8h1M14 8h1M3 3l.8.8M12.2 12.2l.8.8M3 13l.8-.8M12.2 3.8l.8-.8" /></>}
+              </svg>
+            </span>
+          </span>
+          <span>Night</span>
+        </button>
+        <div className={`glass flex flex-col overflow-hidden rounded-xl ${street ? 'hidden' : ''}`} role="group" aria-label="3D view controls">
           <ControlButton label="Zoom in" onClick={() => api.current?.zoom(0.6)}>
             <svg {...icon}><path d="M8 3v10M3 8h10" /></svg>
           </ControlButton>

@@ -1,5 +1,8 @@
 import { memo, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { useFrame } from '@react-three/fiber';
+import LampLighting from './LampLighting';
+import { nightState } from './nightRig';
 import { BLOCK_BOUNDS } from '../../constants';
 import { toWorld } from './world';
 
@@ -137,6 +140,7 @@ function populateBoxes(mesh, anchors, parts) {
 
 function BlockFurniture() {
   const { lamps, benches } = useMemo(buildBlockFurniture, []);
+  const lightAnchors = useMemo(() => lamps.map(([x, z]) => [x, 5.96, z]), [lamps]);
   const lampBase = useRef(null);
   const lampPole = useRef(null);
   const lampIron = useRef(null);
@@ -163,6 +167,10 @@ function BlockFurniture() {
     populateBoxes(benchWood.current, benches, BENCH_WOOD_PARTS);
   }, [lamps, benches]);
 
+  useFrame(() => {
+    lampGlass.current.material.emissiveIntensity = nightState.lampGlow * 2.5;
+  });
+
   return (
     <group>
       <instancedMesh ref={lampBase} args={[unitBox, null, lamps.length]} castShadow receiveShadow raycast={noRaycast}>
@@ -175,8 +183,9 @@ function BlockFurniture() {
         <meshLambertMaterial color={IRON} />
       </instancedMesh>
       <instancedMesh ref={lampGlass} args={[unitBox, null, lamps.length]} raycast={noRaycast}>
-        <meshBasicMaterial color="#ffe6b0" />
+        <meshLambertMaterial color="#e5dfcb" emissive="#ffe1a0" emissiveIntensity={0} />
       </instancedMesh>
+      <LampLighting anchors={lightAnchors} />
 
       <instancedMesh ref={benchIron} args={[unitBox, null, benches.length * BENCH_IRON_PARTS.length]} castShadow receiveShadow raycast={noRaycast}>
         <meshLambertMaterial color={IRON} />

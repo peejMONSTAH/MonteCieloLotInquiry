@@ -6,7 +6,8 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import Entrance, { ENTRANCE_SIGN, keepRight } from './Entrance';
 import { RoadKerbs } from './Kerbs';
-import { addGrain, Field, NATURAL_GROUND, SKY, SkyDome } from './realism';
+import { addGrain, Field, NATURAL_GROUND, SKY } from './realism';
+import DayNight from './DayNight';
 import { Html, Line, MapControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { BLOCK_BOUNDS, MAP, ROUNDABOUT, STATUS } from '../../constants';
@@ -347,6 +348,7 @@ function Route({ route, lot, street }) {
   const flow = useRef(null);
   const casing = useRef(null);
   const core = useRef(null);
+  const walkCasing = useRef(null);
   const walkLine = useRef(null);
   const walker = useRef(null);
   const pin = useRef(null);
@@ -364,11 +366,11 @@ function Route({ route, lot, street }) {
   const seconds = Math.min(14, Math.max(5, route.length / 90));
   const end = points.at(-1);
   const anchor = lotAnchor(lot);
-  const pinBase = isApartment(lot.section) ? [anchor.position[0], anchor.position[1] + 3, anchor.position[2]] : [end.x, 4, end.z];
+  const pinBase = isApartment(lot.section) ? [anchor.position[0], anchor.position[1] + 2.5, anchor.position[2]] : [end.x, 3.2, end.z];
 
   // The route is guidance: draw it over trees and walls, casing first, then core, then the flow.
   useLayoutEffect(() => {
-    [casing, core, walkLine, flow].forEach((line, index) => {
+    [casing, walkCasing, core, walkLine, flow].forEach((line, index) => {
       if (!line.current) return;
       line.current.material.depthTest = false;
       line.current.renderOrder = 10 + index;
@@ -395,8 +397,9 @@ function Route({ route, lot, street }) {
       {street ? <StreetArrows route={route} /> : (
         <>
         <Line ref={casing} points={main} color="#ffffff" lineWidth={12} />
+        {walk && <Line ref={walkCasing} points={walk} color="#ffffff" lineWidth={7} dashed dashSize={1.2} gapSize={1.6} />}
         <Line ref={core} points={main} color="#14302a" lineWidth={6} />
-        {walk && <Line ref={walkLine} points={walk} color="#14302a" lineWidth={3.5} dashed dashSize={1.2} gapSize={2.4} />}
+        {walk && <Line ref={walkLine} points={walk} color="#1f4a3f" lineWidth={3.5} dashed dashSize={1.2} gapSize={1.6} />}
         <Line ref={flow} points={main} color="#e2c58f" lineWidth={2.2} dashed dashSize={1.6} gapSize={6} transparent />
         </>
       )}
@@ -414,19 +417,21 @@ function Route({ route, lot, street }) {
         )}
       </group>
 
-      <group ref={pin} position={pinBase} scale={street ? 0.5 : 1.7}>
+      <group ref={pin} position={pinBase} scale={street ? 0.45 : 0.78}>
         <mesh position={[0, 2.2, 0]} rotation-x={Math.PI} raycast={noRaycast} castShadow>
-          <coneGeometry args={[2, 4.4, 24]} />
+          <coneGeometry args={[1.6, 4.4, 24]} />
           <meshLambertMaterial color="#14302a" />
         </mesh>
         <mesh position={[0, 5, 0]} raycast={noRaycast} castShadow>
-          <sphereGeometry args={[2.6, 24, 18]} />
+          <sphereGeometry args={[2.1, 24, 18]} />
           <meshLambertMaterial color="#14302a" />
         </mesh>
-        <mesh position={[0, 5, 1.9]} raycast={noRaycast}>
-          <sphereGeometry args={[1.1, 16, 12]} />
-          <meshLambertMaterial color="#c9a96e" emissive="#6b4f1f" />
-        </mesh>
+        {[-1.55, 1.55].map((zOff) => (
+          <mesh key={zOff} position={[0, 5, zOff]} raycast={noRaycast}>
+            <sphereGeometry args={[0.85, 16, 12]} />
+            <meshLambertMaterial color="#c9a96e" emissive="#6b4f1f" />
+          </mesh>
+        ))}
       </group>
       <mesh ref={pulse} position={[end.x, ROUTE_Y + 0.05, end.z]} rotation-x={-Math.PI / 2} raycast={noRaycast}>
         <ringGeometry args={[0.75, 1, 48]} />
@@ -644,12 +649,12 @@ function CameraRig({ focusRequest, panelOpen, api, needle, street }) {
   });
 
   return <MapControls ref={controls} makeDefault enabled={!street} enableDamping dampingFactor={0.12} minDistance={18} maxDistance={1300}
-    maxPolarAngle={1.42} zoomSpeed={0.9} screenSpacePanning={false} autoRotateSpeed={0.55} />;
+    maxPolarAngle={1.47} zoomSpeed={0.9} screenSpacePanning={false} autoRotateSpeed={0.55} />;
 }
 
 // ─── Scene ───────────────────────────────────────────────────────────────────
 
-export default function Scene({ onLandmark, onLandmarkHover, lots, filters, selectedId, block, blockFrames, hovered, onHover, onPick, onBlockSelect, route, guideLot, focusRequest, panelOpen, api, needle, street }) {
+export default function Scene({ night = false, onLandmark, onLandmarkHover, lots, filters, selectedId, block, blockFrames, hovered, onHover, onPick, onBlockSelect, route, guideLot, focusRequest, panelOpen, api, needle, street }) {
   // Stable landmark handlers, so the memoised entrance does not re-render with every scene update.
   const landmarkProps = useRef({});
   landmarkProps.current = { onLandmark, onLandmarkHover };
@@ -675,13 +680,7 @@ export default function Scene({ onLandmark, onLandmarkHover, lots, filters, sele
     <>
       <color attach="background" args={[SKY.horizon]} />
       <fog attach="fog" args={[SKY.horizon, 2200, 5200]} />
-      <SkyDome />
-      {/* Daylight: a blue sky and lawn-bounced fill, and a warm, slightly low sun for long shadows. */}
-      <hemisphereLight args={['#e2efff', '#7e8c66', 1.6]} />
-      <directionalLight position={[-330, 330, 260]} intensity={1.85} color="#fff1db" castShadow
-        shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.6}
-        shadow-camera-left={-460} shadow-camera-right={460} shadow-camera-top={460} shadow-camera-bottom={-460}
-        shadow-camera-near={50} shadow-camera-far={1400} />
+      <DayNight night={night} />
 
       <Ground />
       <LotInstances lots={ground} view={view} place={placeSlab} geometry={unitBox} onHover={onHover} onPick={onPick} />
@@ -693,7 +692,7 @@ export default function Scene({ onLandmark, onLandmarkHover, lots, filters, sele
       <Entrance onActivate={landmarks.entrance} onHover={landmarks.entranceHover} />
       <RoadKerbs />
       <BlockFurniture />
-      <Chapel onActivate={landmarks.chapel} onHover={landmarks.chapelHover} />
+      <Chapel nightLighting onActivate={landmarks.chapel} onHover={landmarks.chapelHover} />
 
       {blockFrames && !route && <BlockLabels frames={blockFrames} block={block} onSelect={onBlockSelect} />}
       {selected && <Beacon key={selected.id} {...lotAnchor(selected)} />}

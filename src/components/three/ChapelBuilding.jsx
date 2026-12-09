@@ -1,5 +1,8 @@
-import { memo, useMemo } from 'react';
+import { memo, useEffect, useMemo } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import LampLighting from './LampLighting';
+import { nightState } from './nightRig';
 import { Block, COLORS, Repeat, noRaycast, range } from './parts';
 
 // The chapel building, after the photos: a white modern chapel with
@@ -17,6 +20,7 @@ const glassMaterial = new THREE.MeshLambertMaterial({
 const tintedGlassMaterial = new THREE.MeshLambertMaterial({ color: '#33414a', emissive: '#0d1519', side: THREE.DoubleSide });
 const interiorMaterial = new THREE.MeshLambertMaterial({ color: '#efe3cb', emissive: '#6e5636', side: THREE.BackSide });
 const lampMaterial = new THREE.MeshBasicMaterial({ color: '#ffe6b0' });
+const CHAPEL_LAMPS = [[-6.6, 6.1, -12.2], [6.6, 6.1, -12.2]];
 
 const { white: WHITE, shade: SHADE, groove: GROOVE, metal: METAL, slate: SLATE } = COLORS;
 
@@ -165,7 +169,7 @@ function WestWing() {
   );
 }
 
-function Tower() {
+function Tower({ bulbMaterial = lampMaterial }) {
   const { x, z, height } = TOWER;
   const grooves = [5.6, 11.2];
   return (
@@ -184,7 +188,7 @@ function Tower() {
       <Block x={[x[1] - 0.02, x[1] + 0.08]} y={[14, 15.1]} z={[2.2, 4.4]} color={GROOVE} shadow={false} edges={false} />
       <Block x={[x[1], x[1] + 0.12]} y={[14.12, 14.98]} z={[2.32, 4.28]} color={COLORS.glass} shadow={false} edges={false} />
       <Door at={z[0]} span={[11.2, 12.2]} top={3.4} />
-      <mesh position={[11.7, 3.95, z[0] - 0.15]} material={lampMaterial} raycast={noRaycast}>
+      <mesh position={[11.7, 3.95, z[0] - 0.15]} material={bulbMaterial} raycast={noRaycast}>
         <boxGeometry args={[0.36, 0.2, 0.2]} />
       </mesh>
       <group position={[0, STAIR.steps * STAIR.rise, 0]}>
@@ -233,7 +237,7 @@ function Stair() {
   );
 }
 
-function Lamp({ position }) {
+function Lamp({ position, material = lampMaterial }) {
   return (
     <group position={position}>
       <Block x={[-0.35, 0.35]} y={[0, 0.35]} z={[-0.35, 0.35]} color={SLATE} edges={false} />
@@ -242,14 +246,19 @@ function Lamp({ position }) {
         <meshLambertMaterial color={METAL} />
       </mesh>
       <Block x={[-0.32, 0.32]} y={[6.2, 6.4]} z={[-0.32, 0.32]} color={METAL} edges={false} />
-      <mesh position={[0, 5.95, 0]} material={lampMaterial} raycast={noRaycast}>
+      <mesh position={[0, 5.95, 0]} material={material} raycast={noRaycast}>
         <boxGeometry args={[0.4, 0.5, 0.4]} />
       </mesh>
     </group>
   );
 }
 
-function ChapelBuilding() {
+function ChapelBuilding({ nightLighting = false }) {
+  const bulbMaterial = useMemo(() => nightLighting
+    ? new THREE.MeshLambertMaterial({ color: '#e5dfcb', emissive: '#ffe1a0', emissiveIntensity: 0 })
+    : lampMaterial, [nightLighting]);
+  useEffect(() => () => { if (bulbMaterial !== lampMaterial) bulbMaterial.dispose(); }, [bulbMaterial]);
+  useFrame(() => { if (nightLighting) bulbMaterial.emissiveIntensity = nightState.lampGlow * 2.5; });
   return (
     <group>
       {/* White plinth step under the whole building */}
@@ -257,7 +266,7 @@ function ChapelBuilding() {
       <group position={[0, PLINTH, 0]}>
         <EntranceHall />
         <WestWing />
-        <Tower />
+        <Tower bulbMaterial={bulbMaterial} />
         <Stair />
       </group>
 
@@ -266,8 +275,9 @@ function ChapelBuilding() {
       <Block x={[-0.11, 0.11]} y={[0.55, 9.6]} z={[-10.51, -10.29]} color={METAL} edges={false} />
       <Block x={[-1.35, 1.35]} y={[7.55, 7.77]} z={[-10.51, -10.29]} color={METAL} edges={false} />
 
-      <Lamp position={[-6.6, 0.15, -12.2]} />
-      <Lamp position={[6.6, 0.15, -12.2]} />
+      <Lamp position={[-6.6, 0.15, -12.2]} material={bulbMaterial} />
+      <Lamp position={[6.6, 0.15, -12.2]} material={bulbMaterial} />
+      {nightLighting && <LampLighting anchors={CHAPEL_LAMPS} lightCount={2} groundY={0.04} radius={18} power={80} />}
     </group>
   );
 }
