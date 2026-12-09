@@ -635,11 +635,15 @@ const houseTextures = (() => {
 })();
 
 const HOUSE = { terracotta: '#c7865c', trim: '#f3f0e8', wood: '#4d3426', glass: '#1f2a2e', roof: '#6d645b' };
+const WINDOW_DAY = new THREE.Color(HOUSE.glass);
+const WINDOW_NIGHT = new THREE.Color('#967b58');
 
 // A Monte Cielo guardhouse, after the real gate: fieldstone plinth, terracotta corner pillars, white bands,
 // dark timber walls with glazing, deep white eaves and a grey shingle roof. The main house adds a timber gable.
 function Booth({ position, size: [w, d], height = 4.4, roofHeight = 2.6, gable = false, rotation = 0 }) {
   const tex = houseTextures();
+  const interiorLight = useRef(null);
+  const porchLight = useRef(null);
   const top = 0.4 + height; // the walls' top
   const eaveW = w + 2.4;
   const eaveD = d + 2.4;
@@ -657,8 +661,22 @@ function Booth({ position, size: [w, d], height = 4.4, roofHeight = 2.6, gable =
       stone: new THREE.MeshLambertMaterial({ map: stone }),
       roof: new THREE.MeshLambertMaterial({ map: shingles, flatShading: true }),
       boards: new THREE.MeshLambertMaterial({ map: boards, side: THREE.DoubleSide }),
+      windows: new THREE.MeshLambertMaterial({ color: HOUSE.glass, emissive: '#ffddb0', emissiveIntensity: 0 }),
+      lamps: new THREE.MeshLambertMaterial({ color: '#eee6d5', emissive: '#ffe5bd', emissiveIntensity: 0 }),
     };
   }, [tex, w]);
+  useEffect(() => () => Object.values(mats).forEach((material) => {
+    material.map?.dispose();
+    material.dispose();
+  }), [mats]);
+  useFrame(() => {
+    const glow = nightState.lampGlow;
+    mats.windows.color.copy(WINDOW_DAY).lerp(WINDOW_NIGHT, glow);
+    mats.windows.emissiveIntensity = glow * 0.85;
+    mats.lamps.emissiveIntensity = glow * 1.8;
+    if (interiorLight.current) interiorLight.current.intensity = glow * 16;
+    if (porchLight.current) porchLight.current.intensity = glow * 7;
+  });
   const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
   const faces = [[0, d / 2, 0, w], [0, -d / 2, Math.PI, w], [w / 2, 0, Math.PI / 2, d], [-w / 2, 0, -Math.PI / 2, d]];
   const wallTop = top - 0.55;
@@ -677,6 +695,20 @@ function Booth({ position, size: [w, d], height = 4.4, roofHeight = 2.6, gable =
   const roofBase = top + 0.3;
   return (
     <group position={position} rotation-y={rotation}>
+      <pointLight ref={interiorLight} name="guardhouse-interior" position={[0, top - 0.65, 0]}
+        color="#ffdfb1" intensity={0} distance={w * 2.6} decay={2} />
+      <pointLight ref={porchLight} name="guardhouse-porch" position={[0, top - 0.28, -d / 2 - 0.65]}
+        color="#ffe4bd" intensity={0} distance={w * 1.6} decay={2} />
+      {/* Recessed ceiling panel and small warm strips beneath the front and rear eaves. */}
+      <mesh position={[0, top - 0.04, 0]} material={mats.lamps} raycast={noRaycast}>
+        <boxGeometry args={[w * 0.38, 0.07, d * 0.38]} />
+      </mesh>
+      {[-1, 1].map((side) => (
+        <mesh key={side} position={[0, top - 0.04, side * (d / 2 + 0.32)]}
+          material={mats.lamps} raycast={noRaycast}>
+          <boxGeometry args={[w * 0.72, 0.065, 0.16]} />
+        </mesh>
+      ))}
       {/* Pad and fieldstone plinth. */}
       <mesh position={[0, 0.2, 0]} receiveShadow raycast={noRaycast}>
         <boxGeometry args={[w + 1, 0.4, d + 1]} />
@@ -701,9 +733,9 @@ function Booth({ position, size: [w, d], height = 4.4, roofHeight = 2.6, gable =
             <boxGeometry args={[span * 0.62 + 0.2, glassH + 0.2, 0.06]} />
             <meshLambertMaterial color={HOUSE.trim} />
           </mesh>
-          <mesh position={[0, 1.75 + glassH / 2 + 0.25, 0.05]} raycast={noRaycast}>
+          <mesh name="guardhouse-window" position={[0, 1.75 + glassH / 2 + 0.25, 0.05]}
+            material={mats.windows} raycast={noRaycast}>
             <boxGeometry args={[span * 0.62, glassH, 0.03]} />
-            <meshLambertMaterial color={HOUSE.glass} emissive="#0c1416" />
           </mesh>
           <mesh position={[0, 1.75 + glassH / 2 + 0.25, 0.08]} raycast={noRaycast}>
             <boxGeometry args={[0.08, glassH, 0.03]} />
@@ -947,35 +979,39 @@ function Lamps() {
 // In the sign's local frame, +Z faces the highway. Dedicated targets keep the
 // beams on the lettering and mountain logo even when the entrance is moved.
 function SignLighting() {
-  const fixtures = useMemo(() => [-8, 1, 10, -16.6].map((x, i) => {
-    const position = new THREE.Vector3(x, 0.8, 7.5);
+  const fixtures = useMemo(() => [
+    ...[-9, 0, 9].map((x) => ({ x, z: 4.8, targetX: x, targetY: 3, power: 34, angle: 0.56, logo: false })),
+    { x: -19.4, z: 4.5, targetX: -18.7, targetY: 3, power: 40, angle: 0.44, logo: true },
+    { x: -13.8, z: 4.5, targetX: -14.5, targetY: 3, power: 40, angle: 0.44, logo: true },
+  ].map((fixture) => {
+    const position = new THREE.Vector3(fixture.x, 0.48, fixture.z);
     const target = new THREE.Object3D();
-    target.position.set(x, i === 3 ? 2.5 : 2.2, 0.2);
+    target.position.set(fixture.targetX, fixture.targetY, 0.2);
     const direction = target.position.clone().sub(position).normalize();
-    return { position, target, rotation: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction) };
+    return { ...fixture, position, target, rotation: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction) };
   }), []);
   const lights = useRef([]);
   const lenses = useRef([]);
   useFrame(() => {
-    fixtures.forEach((_, i) => {
-      if (lights.current[i]) lights.current[i].intensity = nightState.spotGlow * (i === 3 ? 160 : 100);
-      if (lenses.current[i]) lenses.current[i].emissiveIntensity = nightState.spotGlow * 3;
+    fixtures.forEach(({ power }, i) => {
+      if (lights.current[i]) lights.current[i].intensity = nightState.spotGlow * power;
+      if (lenses.current[i]) lenses.current[i].emissiveIntensity = nightState.spotGlow * 0.85;
     });
   });
-  return fixtures.map(({ position, target, rotation }, i) => (
+  return fixtures.map(({ position, target, rotation, angle, logo }, i) => (
     <group key={i}>
       <primitive object={target} />
-      <spotLight ref={(light) => { lights.current[i] = light; }} position={position} target={target}
-        color={i === 3 ? '#fff0ce' : '#ffdfa9'} intensity={0} angle={i === 3 ? 0.62 : 0.56}
-        penumbra={0.8} distance={22} decay={2} />
+      <spotLight ref={(light) => { lights.current[i] = light; }} name={logo ? 'gate-logo-wash' : 'gate-letter-wash'}
+        position={position} target={target} color={logo ? '#fff1dc' : '#ffe7c4'} intensity={0} angle={angle}
+        penumbra={1} distance={12} decay={2} />
       <group position={position} quaternion={rotation}>
         <mesh raycast={noRaycast}>
-          <cylinderGeometry args={[0.27, 0.19, 0.5, 12]} />
-          <meshLambertMaterial color="#343c39" />
+          <boxGeometry args={[0.48, 0.12, 0.32]} />
+          <meshLambertMaterial color="#303b32" />
         </mesh>
-        <mesh position-y={0.26} raycast={noRaycast}>
-          <cylinderGeometry args={[0.22, 0.22, 0.025, 12]} />
-          <meshLambertMaterial ref={(material) => { lenses.current[i] = material; }} color="#ded6c2" emissive="#ffe3aa" emissiveIntensity={0} />
+        <mesh position-y={0.065} raycast={noRaycast}>
+          <boxGeometry args={[0.36, 0.015, 0.22]} />
+          <meshLambertMaterial ref={(material) => { lenses.current[i] = material; }} color="#c9c5b5" emissive="#ffe8c7" emissiveIntensity={0} />
         </mesh>
       </group>
     </group>
