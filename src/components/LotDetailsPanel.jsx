@@ -5,6 +5,7 @@ import { lifeYears } from '../lib/people';
 import { nicheOf } from '../lib/apartment';
 import IntermentMeter from './IntermentMeter';
 import InquiryForm from './InquiryForm';
+import LotShare from './LotShare';
 
 const STATUS_NOTE = {
   reserved: 'This lot is currently reserved. Browse nearby lots marked available to send an inquiry.',
@@ -33,7 +34,7 @@ export default function LotDetailsPanel({ lot, onClose, onZoom, onDirections, on
     : { Block: lot.section, Row: lot.row, Number: lot.number, Type: lot.status === 'candidate' ? 'Unverified' : lot.type };
 
   return (
-    <aside aria-label="Lot details"
+    <aside aria-label="Lot details" data-map-panel
       className="scroll-slim fixed inset-x-0 bottom-0 z-40 max-h-[55dvh] animate-rise overflow-y-auto rounded-t-[1.75rem] border border-line bg-white shadow-float lg:absolute lg:inset-x-auto lg:bottom-5 lg:right-5 lg:top-5 lg:max-h-none lg:w-[380px] lg:animate-slide-in lg:rounded-3xl">
       <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-line lg:hidden" aria-hidden="true" />
       <div className="relative overflow-hidden px-6 pb-6 pt-5 lg:pt-6">
@@ -57,6 +58,8 @@ export default function LotDetailsPanel({ lot, onClose, onZoom, onDirections, on
           <p className="mt-1 font-display text-[2rem] font-medium leading-none tabular-nums text-ink">
             {lot.price === null ? 'Upon request' : preciseCurrency.format(lot.price)}</p>
         </div>
+
+        <div className="mt-4"><LotShare lot={lot} /></div>
 
         <section aria-labelledby="interments-heading" className="mt-3 rounded-2xl border border-line px-5 py-4">
           <div className="flex items-baseline justify-between gap-3">

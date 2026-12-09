@@ -2,6 +2,7 @@ import { METERS_PER_UNIT } from '../lib/navigation';
 import { formatDate } from '../lib/people';
 import { describeNiche, nicheOf } from '../lib/apartment';
 import { STATUS } from '../constants';
+import LotShare from './LotShare';
 
 const ICONS = {
   start: <path d="M4 14V6a4 4 0 0 1 8 0v8M2.5 14h11" />,
@@ -51,6 +52,8 @@ export default function DirectionsPanel({ guide, onEnd, onStreetView, onShowRout
           <dd className="mt-1 font-display text-3xl font-medium leading-none tabular-nums text-canopy">{route.minutes} min</dd>
         </div>
       </dl>
+
+      <LotShare lot={lot} />
 
       <ol aria-label="Walking directions" className="relative space-y-0">
         {route.steps.map((step, i) => {

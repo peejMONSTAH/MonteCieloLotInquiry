@@ -23,6 +23,7 @@ The map is an interactive 3D model of the grounds. Lots stand as raised slabs co
 
 - **Move around:** drag to pan, right-drag (or two fingers on a touch screen) to rotate and tilt, and scroll or pinch to zoom. The buttons zoom, rotate by 45°, turn north up (the compass needle shows which way you face) and reset the view.
 - **Explore:** hover a block to highlight it and click to explore it. Inside a block, hover a lot for its details and click it to open the details card. The camera flies to blocks, lots, niches and routes. A selected lot is marked with a brass beacon, and walking routes are drawn with a moving walker.
+- **Block labels:** the overview shows labels where they fit without overlapping. Close views show nearby blocks, while hovering or selecting a block gives its label priority. Labels stay clear of the map controls and information panels; entrance, chapel and street views keep the scene uncluttered.
 - **Chapel and visitor guide:** the chapel on the roundabout island sits on a striped plaza inside a cement kerb, ringed by white slab bollards. Click it to fly in for a slow orbit and open the visitor guide. The guide explains how to search for a loved one, follow a route, find a lot by ID and move around the map, and its buttons open the matching search. A guide board stands on the plaza too.
 - **Niche walls:** in 3D, Blocks N and P are shown standing, and a selected niche lifts out of the wall. **Wall view** in the sidebar still opens the flat front elevation.
 
@@ -35,6 +36,14 @@ On the overview or a block view, choose **Loved one** and start typing a name. S
 Routes follow a walking network traced from the drawn roads, footpaths and roundabout (`src/lib/navigation.js`). The roundabout is one-way counterclockwise, since traffic keeps right: routes enter it to the right, go around, and directions name the exit to take (1st, 2nd or 3rd). Update its `SEGMENTS` if the map changes. Distances assume `METERS_PER_UNIT` = 0.5 m per map unit; set the real scale once the grounds are surveyed.
 
 Each lot record has a `deceased` list, with at most `interments` entries: `{"name": "…", "born": "YYYY-MM-DD", "died": "YYYY-MM-DD"}`. Dates may be `null`. The names in the demo data are fictional. In admin mode, edit them one per line as `Name; born; died`.
+
+## Share a lot and its directions
+
+Open **Share lot & directions** in either the lot details or the directions sidebar. Copy the link, use the device's share sheet when available, or download the QR code as a PNG. The QR code is generated in the browser and contains the same lot link, with no personal names embedded.
+
+Links such as `?lot=D1-03-04&directions=1#directory` open the directory directly, select the lot, and show walking directions from the main gate after the records load. This also works for niche walls. `directions=0` opens the details without a route. Unknown IDs show a dismissible search prompt. Browser Back and Forward restore the selected lot and route; the Overview link clears the lot parameters when returning home.
+
+The shared address uses the current site's hostname and deployment path. QR codes downloaded from the public site therefore point to that public site. Run the link and label-layout checks with `npm test`.
 
 ## Apartment-type blocks (N and P)
 

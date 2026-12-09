@@ -15,6 +15,7 @@ import { isApartment } from '../../lib/apartment';
 import { GATE } from '../../lib/navigation';
 import CemeteryGrounds, { treeCanopies } from '../CemeteryGrounds';
 import BlockFurniture from './BlockFurniture';
+import BlockLabels from './BlockLabels';
 import Chapel from './Chapel';
 import { SLAB_HEIGHT, WALL, lotFootprint, nichePlacement, toWorld, wallFrame } from './world';
 
@@ -292,22 +293,6 @@ function Buildings() {
 
 
 // ─── Labels and markers ──────────────────────────────────────────────────────
-
-function BlockLabels({ frames, block, onSelect }) {
-  return Object.entries(frames).map(([name, frame]) => {
-    if (name === block) return null;
-    const [x, z] = toWorld((frame.left + frame.right) / 2, (frame.top + frame.bottom) / 2);
-    const y = isApartment(name) ? wallFrame(name).height + 4 : 3;
-    return (
-      <Html key={name} position={[x, y, z]} center zIndexRange={[8, 1]}>
-        <button type="button" aria-label={`Block ${name}`} onClick={() => onSelect(name)}
-          className={`select-none whitespace-nowrap rounded-lg bg-white font-semibold text-canopy shadow-[0_1px_4px_rgb(20_48_42/0.3)] transition hover:-translate-y-0.5 hover:bg-canopy hover:text-ivory ${block ? 'px-1.5 py-0.5 text-[11px] opacity-80' : 'px-2 py-1 text-[13px]'}`}>
-          {name}
-        </button>
-      </Html>
-    );
-  });
-}
 
 // A brass marker floating over the selected lot or niche.
 function Beacon({ position, ground }) {
@@ -655,7 +640,7 @@ function CameraRig({ focusRequest, panelOpen, api, needle, street }) {
 
 // ─── Scene ───────────────────────────────────────────────────────────────────
 
-export default function Scene({ night = false, onLandmark, onLandmarkHover, lots, filters, selectedId, block, blockFrames, hovered, onHover, onPick, onBlockSelect, route, guideLot, focusRequest, panelOpen, api, needle, street }) {
+export default function Scene({ night = false, landmarkOpen = false, onLandmark, onLandmarkHover, lots, filters, selectedId, block, blockFrames, hovered, onHover, onPick, onBlockSelect, route, guideLot, focusRequest, panelOpen, api, needle, street }) {
   // Stable landmark handlers, so the memoised entrance does not re-render with every scene update.
   const landmarkProps = useRef({});
   landmarkProps.current = { onLandmark, onLandmarkHover };
@@ -695,7 +680,8 @@ export default function Scene({ night = false, onLandmark, onLandmarkHover, lots
       <BlockFurniture />
       <Chapel nightLighting onActivate={landmarks.chapel} onHover={landmarks.chapelHover} />
 
-      {blockFrames && !route && <BlockLabels frames={blockFrames} block={block} onSelect={onBlockSelect} />}
+      {blockFrames && <BlockLabels frames={blockFrames} block={block} hovered={hovered?.section} onSelect={onBlockSelect}
+        muted={landmarkOpen} routeActive={Boolean(route)} street={Boolean(street)} />}
       {selected && <Beacon key={selected.id} {...lotAnchor(selected)} />}
       {route && <Route key={route.points.join()} route={route} lot={guideLot} street={Boolean(street)} />}
       {route && street && <StreetCamera route={route} walk={street.walk} onProgress={street.onProgress} />}

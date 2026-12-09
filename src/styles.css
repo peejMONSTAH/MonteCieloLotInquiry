@@ -372,3 +372,46 @@
     .landmark-panel__close:hover, .landmark-panel__primary:active { transform: none; }
   }
 }
+
+@layer components {
+  .map-block-label {
+    display: inline-flex;
+    min-width: 32px;
+    height: 32px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 8px;
+    border: 1px solid rgb(255 255 255 / 80%);
+    border-radius: 9px;
+    background: rgb(255 255 255 / 95%);
+    color: #14302a;
+    font-size: .8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: 0 1px 5px rgb(20 48 42 / 23%);
+    user-select: none;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: scale(.94);
+    transition: opacity 160ms, transform 160ms, background-color 160ms, visibility 0s 160ms;
+  }
+  .map-block-label[data-visible='true'] { opacity: 1; visibility: visible; pointer-events: auto; transform: none; transition-delay: 0s; }
+  .map-block-label[data-selected='true'], .map-block-label:hover { border-color: #426d58; background: #1f4a3f; color: #fff; }
+
+  .lot-share__content { margin-top: 10px; padding: 15px; border: 1px solid #dfe7df; border-radius: 15px; background: #f7faf6; }
+  .lot-share__heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .lot-share__heading h3 { color: #14302a; font-size: 1rem; font-weight: 600; }
+  .lot-share__heading span { color: #68766d; font-size: .8125rem; }
+  .lot-share__content > p { margin-top: 6px; color: #5f6b66; font-size: .875rem; line-height: 1.5; }
+  .lot-share__qr { display: grid; width: min(100%, 212px); min-height: 192px; place-items: center; margin: 15px auto; padding: 9px; border: 1px solid #e0e7df; border-radius: 12px; background: #fff; }
+  .lot-share__qr img { display: block; max-width: 100%; height: auto; }
+  .lot-share__qr p { max-width: 180px; padding: 12px; color: #68766d; font-size: .875rem; text-align: center; }
+  .lot-share__link-label { display: block; margin-bottom: 6px; color: #3a5647; font-size: .8125rem; font-weight: 600; }
+  .lot-share__buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .lot-share__buttons > * { flex: 1 1 120px; min-width: 0; padding-inline: 10px; font-size: .875rem; }
+  .lot-share__content > .lot-share__message { min-height: 20px; margin-top: 9px; color: #2b6548; font-size: .8125rem; }
+  .shared-lot-notice { position: absolute; z-index: 30; top: 100px; right: 12px; left: 12px; display: flex; max-width: 440px; align-items: flex-start; gap: 14px; margin: 0 auto; padding: 14px 16px; border: 1px solid #d9c99d; border-radius: 14px; background: #fffcf3; color: #485343; box-shadow: 0 5px 20px rgb(20 48 42 / 14%); font-size: .875rem; line-height: 1.5; }
+  .shared-lot-notice > p { flex: 1; }
+  .shared-lot-notice button { min-height: 32px; flex-shrink: 0; color: #1f4a3f; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+}

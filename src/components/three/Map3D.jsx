@@ -18,7 +18,7 @@ function ControlButton({ label, onClick, children, className = '' }) {
 const icon = { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
 
 // The grounds as an interactive 3D model: the site's map.
-export default function Map3D({ lots, filters, selectedId, focusRequest, onSelect, block, blockFrames, onBlockSelect, panelOpen, route, guideLot, onLandmark, streetView = false, onStreetView }) {
+export default function Map3D({ lots, filters, selectedId, focusRequest, onSelect, block, blockFrames, onBlockSelect, panelOpen, landmarkOpen = false, route, guideLot, onLandmark, streetView = false, onStreetView }) {
   const viewport = useRef(null);
   const lastPointer = useRef(null);
   const api = useRef(null);
@@ -98,7 +98,7 @@ export default function Map3D({ lots, filters, selectedId, focusRequest, onSelec
         gl={{ antialias: true, powerPreference: 'high-performance' }}
         aria-label="3D model of Monte Cielo Eternal Gardens. Drag to pan, right-drag to rotate, scroll to zoom."
         onPointerMissed={() => setHovered(null)}>
-        <Scene night={night} onLandmark={onLandmark} onLandmarkHover={setLandmarkHover} lots={lots} filters={filters} selectedId={selectedId} block={block} blockFrames={blockFrames}
+        <Scene night={night} landmarkOpen={landmarkOpen} onLandmark={onLandmark} onLandmarkHover={setLandmarkHover} lots={lots} filters={filters} selectedId={selectedId} block={block} blockFrames={blockFrames}
           hovered={hovered} onHover={onHover} onPick={onPick} onBlockSelect={onBlockSelect}
           route={route} guideLot={guideLot} focusRequest={focusRequest} panelOpen={panelOpen} api={api} needle={needle} street={streetProps} />
       </Canvas>
@@ -114,7 +114,7 @@ export default function Map3D({ lots, filters, selectedId, focusRequest, onSelec
           Walk it in street view
         </button>
       )}
-      <div className={`absolute right-3 top-3 z-10 flex flex-col items-end gap-2 transition-[right] duration-300 sm:right-5 sm:top-5 ${shift}`}>
+      <div data-map-overlay className={`absolute right-3 top-3 z-10 flex flex-col items-end gap-2 transition-[right] duration-300 sm:right-5 sm:top-5 ${shift}`}>
         <button type="button" role="switch" aria-label="Night mode" aria-checked={night}
           title={night ? 'Switch to day' : 'Switch to night'} onClick={toggleNight}
           className={`day-night-toggle ${night ? 'is-night' : ''}`}>

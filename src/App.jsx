@@ -21,6 +21,7 @@ import { bounds, centroid, getBlockFrame } from './lib/geometry';
 import { getLots } from './lib/lotsApi';
 import { routeToLot } from './lib/navigation';
 import { buildPeopleIndex } from './lib/people';
+import { readLotLocation, writeLotLocation } from './lib/lotLinks';
 
 const Map3D = lazy(() => import('./components/three/Map3D'));
 const adminMode = new URLSearchParams(window.location.search).get('admin') === '1';
@@ -30,7 +31,7 @@ const DIRECTORY_HASH = '#directory';
 function initialView() {
   if (adminMode) return 'directory';
   const params = new URLSearchParams(window.location.search);
-  if (params.get('view') === 'directory' || window.location.hash === DIRECTORY_HASH) return 'directory';
+  if (params.has('lot') || params.get('view') === 'directory' || window.location.hash === DIRECTORY_HASH) return 'directory';
   return 'intro';
 }
 
@@ -79,14 +80,21 @@ export default function App() {
   const [finderRequest, setFinderRequest] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem(SIDEBAR_KEY) !== 'collapsed');
   const [view, setView] = useState(initialView);
+  const [lotLocation, setLotLocation] = useState(() => ({ ...readLotLocation(), initial: true }));
+  const [linkNotice, setLinkNotice] = useState(null);
   const is3d = webgl && !adminMode;
   const admin = useAdminDrawing();
 
   useEffect(() => {
     if (adminMode) return;
-    const sync = () => setView(window.location.hash === DIRECTORY_HASH ? 'directory' : 'intro');
+    const sync = () => setView(initialView());
+    const restore = () => { sync(); setLotLocation(readLotLocation()); };
     window.addEventListener('hashchange', sync);
-    return () => window.removeEventListener('hashchange', sync);
+    window.addEventListener('popstate', restore);
+    return () => {
+      window.removeEventListener('hashchange', sync);
+      window.removeEventListener('popstate', restore);
+    };
   }, []);
 
   useEffect(() => {
@@ -96,9 +104,15 @@ export default function App() {
     return () => { active = false; };
   }, []);
 
-  const selectLot = useCallback((id) => {
+  const selectLot = useCallback((id, directions = false) => {
     setSelectedId(id);
-    if (id) setVisitorGuide(null);
+    setLinkNotice(null);
+    if (id) {
+      setVisitorGuide(null);
+      if (!adminMode) writeLotLocation(id, directions);
+    } else if (!adminMode && new URL(window.location.href).searchParams.get('directions') !== '1') {
+      writeLotLocation(null);
+    }
   }, []);
   const blocks = useMemo(() => [...new Set(lots?.map((lot) => lot.section))].sort(), [lots]);
   const blockFrames = useMemo(() => Object.fromEntries(blocks.map((name) => [
@@ -114,6 +128,44 @@ export default function App() {
   const guideOpen = visitorGuide && !selected && !adminMode;
   const panelOpen = detailsOpen || guideOpen;
   const streetView = Boolean(guide && is3d && streetRoute === guide.route);
+
+  // Resolve shared links only after the records arrive, and again on Back/Forward.
+  // Local selections write browser history without replaying this hydration step.
+  useEffect(() => {
+    if (!lots || adminMode) return;
+    if (!lotLocation.requested && lotLocation.initial) return;
+    setLinkNotice(null);
+    setVisitorGuide(null);
+    setStreetRoute(null);
+    if (!lotLocation.requested) {
+      setSelectedId(null);
+      setGuide(null);
+      setBlock('');
+      setWall(null);
+      setFocusRequest({ reset: true });
+      return;
+    }
+    setView('directory');
+    const lot = lots.find((item) => item.id.toUpperCase() === lotLocation.id);
+    if (!lot) {
+      setSelectedId(null);
+      setGuide(null);
+      setBlock('');
+      setWall(null);
+      setFocusRequest({ reset: true });
+      setLinkNotice('This shared lot could not be found. Try searching by name or lot ID.');
+      setSidebarOpen(true);
+      return;
+    }
+    setBlock(lot.section);
+    setSelectedId(lot.id);
+    setFilters((previous) => new Set([...previous, lot.status]));
+    setWall(isApartment(lot.section) && !webgl ? { face: nicheOf(lot).face } : null);
+    const route = lotLocation.directions ? routeToLot(lot, centroid(lot.points)) : null;
+    setGuide(route ? { person: null, lot, route } : null);
+    if (route) { setSidebarOpen(true); showRoute(route); }
+    else setFocusRequest({ lot });
+  }, [lots, lotLocation, webgl]);
 
   function updateLots(next) {
     setLots(next);
@@ -135,6 +187,9 @@ export default function App() {
   // A landmark was clicked. The chapel: fly round it and open the visitor guide.
   // The entrance sign: frame it from the highway (no orbit) and open the entrance information.
   function openVisitorGuide(kind = 'chapel') {
+    if (!adminMode) writeLotLocation(null);
+    setLinkNotice(null);
+    setGuide(null);
     setSelectedId(null);
     setVisitorGuide(kind);
     setFocusRequest(kind === 'entrance' ? { entrance: true } : { landmark: true });
@@ -168,6 +223,8 @@ export default function App() {
   }
 
   function chooseBlock(section) {
+    if (!adminMode) writeLotLocation(null);
+    setLinkNotice(null);
     setVisitorGuide(null);
     setGuide(null);
     setWall(isApartment(section) && !adminMode && !is3d ? { face: 0 } : null);
@@ -180,6 +237,7 @@ export default function App() {
   function findLot(id) {
     setVisitorGuide(null);
     const lot = lots.find((item) => item.id === id);
+    if (!lot) return;
     setGuide(null);
     setWall(isApartment(lot.section) && !adminMode && !is3d ? { face: nicheOf(lot).face } : null);
     if (!adminMode && lot.section !== block) {
@@ -215,8 +273,11 @@ export default function App() {
   function startGuide(person, lotId = person.lotId) {
     setVisitorGuide(null);
     const lot = lots.find((item) => item.id === lotId);
+    if (!lot) return;
     const route = routeToLot(lot, centroid(lot.points));
     if (!route) return;
+    if (!adminMode) writeLotLocation(lot.id, true);
+    setLinkNotice(null);
     setGuide({ person, lot, route });
     setWall(null);
     if (!sidebarOpen) toggleSidebar(true); // the directions are in the sidebar
@@ -246,10 +307,18 @@ export default function App() {
 
   function returnHome() {
     setStreetRoute(null);
+    setGuide(null);
+    setSelectedId(null);
+    setVisitorGuide(null);
+    setBlock('');
+    setWall(null);
+    setLinkNotice(null);
+    setFocusRequest({ reset: true });
     setView('intro');
-    if (window.location.hash === DIRECTORY_HASH) {
-      window.history.pushState(null, '', window.location.pathname + window.location.search);
-    }
+    const url = new URL(window.location.href);
+    ['lot', 'directions', 'view'].forEach((name) => url.searchParams.delete(name));
+    url.hash = '';
+    if (url.href !== window.location.href) window.history.pushState(null, '', url.href);
     window.scrollTo({ top: 0 });
   }
 
@@ -265,8 +334,8 @@ export default function App() {
     sidebar = <DirectionsPanel key={guide.person?.key ?? guide.lot.id} guide={guide} onEnd={() => chooseBlock('')}
       onStreetView={is3d ? () => setStreetView(true) : null}
       onShowRoute={() => { setStreetRoute(null); showRoute(guide.route); }} onZoomLot={() => { setStreetRoute(null); setFocusRequest({ lot: guide.lot }); }}
-      onViewLot={() => { setStreetRoute(null); selectLot(guide.lot.id); setFocusRequest({ lot: guide.lot }); }}
-      onShowNiche={isApartment(guide.lot.section) ? () => { selectLot(guide.lot.id); openWall(nicheOf(guide.lot).face); } : null} />;
+      onViewLot={() => { setStreetRoute(null); selectLot(guide.lot.id, true); setFocusRequest({ lot: guide.lot }); }}
+      onShowNiche={isApartment(guide.lot.section) ? () => { selectLot(guide.lot.id, true); openWall(nicheOf(guide.lot).face); } : null} />;
   } else if (adminMode) {
     sidebar = <div className="space-y-6 p-5 sm:p-7">
       <div>
@@ -351,7 +420,7 @@ export default function App() {
               <span className="glass animate-pulse rounded-full px-4 py-2">Building the 3D grounds…</span></div>}>
               <Map3D lots={lots} filters={filters} selectedId={selectedId} focusRequest={focusRequest}
                 onSelect={selectLot} block={block} blockFrames={blockFrames} onBlockSelect={chooseBlock}
-                panelOpen={panelOpen} route={guide?.route} guideLot={guide?.lot} onLandmark={openVisitorGuide}
+                panelOpen={panelOpen} landmarkOpen={Boolean(guideOpen)} route={guide?.route} guideLot={guide?.lot} onLandmark={openVisitorGuide}
                 streetView={streetView} onStreetView={setStreetView} />
             </Suspense>
           </MapFallback>}
@@ -364,7 +433,7 @@ export default function App() {
             onFace={(face) => setWall({ face })} selectedId={selectedId} filters={filters} onSelect={selectLot}
             onClose={closeWall} panelOpen={detailsOpen} />}
 
-          <div className={`glass pointer-events-auto absolute left-3 top-3 z-10 items-center gap-3 rounded-2xl py-2.5 pl-4 pr-2.5 sm:left-5 sm:top-5 lg:pl-2.5 ${streetView ? 'hidden' : 'flex'}`}>
+          <div data-map-overlay className={`glass pointer-events-auto absolute left-3 top-3 z-10 items-center gap-3 rounded-2xl py-2.5 pl-4 pr-2.5 sm:left-5 sm:top-5 lg:pl-2.5 ${streetView ? 'hidden' : 'flex'}`}>
             <button type="button" aria-controls="sidebar" aria-expanded={sidebarOpen}
               aria-label={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'} title={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
               onClick={() => toggleSidebar()}
@@ -384,8 +453,13 @@ export default function App() {
               onClick={() => chooseBlock('')}>All blocks</button>}
           </div>
 
-          {lots && !streetView && visibleStatuses.length > 0 && <div className="glass pointer-events-auto absolute bottom-3 left-3 z-10 hidden rounded-2xl px-4 py-3 sm:block sm:bottom-5 sm:left-5">
+          {lots && !streetView && visibleStatuses.length > 0 && <div data-map-overlay className="glass pointer-events-auto absolute bottom-3 left-3 z-10 hidden rounded-2xl px-4 py-3 sm:block sm:bottom-5 sm:left-5">
             <Legend statuses={visibleStatuses} />
+          </div>}
+
+          {linkNotice && <div role="alert" data-map-overlay className="shared-lot-notice">
+            <p>{linkNotice}</p>
+            <button type="button" onClick={() => { setLinkNotice(null); writeLotLocation(null, false, { replace: true }); }}>Dismiss</button>
           </div>}
 
           {guideOpen && visitorGuide === 'chapel' && <VisitorGuide onClose={() => setVisitorGuide(null)} onAction={guideAction} />}
