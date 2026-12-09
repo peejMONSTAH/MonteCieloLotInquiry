@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { useTexture } from '@react-three/drei';
 import LampLighting from './LampLighting';
-import { nightState } from './nightRig';
+import { getLampPoolTexture, nightState } from './nightRig';
 import { lumpyGeometry, NATURAL_GROUND, surfaceTexture } from './realism';
 import { KERB_HALF, KerbBlocks, kerbArc, kerbLine } from './Kerbs';
 
@@ -865,11 +865,17 @@ function Fence() {
   const layout = useMemo(() => {
     const posts = [];
     const bars = [];
+    const seen = new Set();
     FENCE.forEach(([[x1, z1], [x2, z2]]) => {
       const length = Math.hypot(x2 - x1, z2 - z1);
       const rotation = Math.atan2(x2 - x1, z2 - z1);
       const count = Math.round(length / 14);
-      for (let i = 0; i <= count; i += 1) posts.push([x1 + ((x2 - x1) * i) / count, z1 + ((z2 - z1) * i) / count]);
+      for (let i = 0; i <= count; i += 1) {
+        const x = x1 + ((x2 - x1) * i) / count;
+        const z = z1 + ((z2 - z1) * i) / count;
+        const key = `${x.toFixed(3)},${z.toFixed(3)}`;
+        if (!seen.has(key)) { posts.push([x, z]); seen.add(key); }
+      }
       for (let d = 0; d <= length; d += 0.9) bars.push([x1 + ((x2 - x1) * d) / length, z1 + ((z2 - z1) * d) / length, rotation]);
     });
     return { posts, bars };
@@ -899,7 +905,7 @@ function Fence() {
   const box = useMemo(() => new THREE.BoxGeometry(1, 1, 1), []);
   return (
     <group>
-      <instancedMesh ref={pillars} args={[box, null, layout.posts.length]} castShadow raycast={noRaycast}>
+      <instancedMesh name="fence-pillars" ref={pillars} args={[box, null, layout.posts.length]} castShadow raycast={noRaycast}>
         <meshLambertMaterial color={COLORS.brick} />
       </instancedMesh>
       <instancedMesh ref={caps} args={[box, null, layout.posts.length]} castShadow raycast={noRaycast}>
@@ -908,6 +914,7 @@ function Fence() {
       <instancedMesh ref={pickets} args={[box, null, layout.bars.length]} raycast={noRaycast}>
         <meshLambertMaterial color={COLORS.iron} />
       </instancedMesh>
+      <PillarLighting posts={layout.posts} />
       {FENCE.map(([[x1, z1], [x2, z2]]) => {
         const length = Math.hypot(x2 - x1, z2 - z1);
         const rotation = Math.atan2(x2 - x1, z2 - z1);
@@ -928,6 +935,66 @@ function Fence() {
           </group>
         );
       })}
+    </group>
+  );
+}
+
+// Concealed bands below the existing stone caps add no height or extra posts.
+// Instanced face washes light every pillar without adding hundreds of lights.
+function PillarLighting({ posts }) {
+  const bands = useRef(null);
+  const trims = useRef(null);
+  const washes = useRef(null);
+  const anchors = useMemo(() => posts.map(([x, z]) => [x, 4.5, z]), [posts]);
+  useLayoutEffect(() => {
+    const dummy = new THREE.Object3D();
+    posts.forEach(([x, z], i) => {
+      dummy.position.set(x, 4.51, z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(2.02, 0.13, 2.02);
+      dummy.updateMatrix();
+      bands.current.setMatrixAt(i, dummy.matrix);
+      dummy.position.y = 4.42;
+      dummy.scale.set(2.06, 0.05, 2.06);
+      dummy.updateMatrix();
+      trims.current.setMatrixAt(i, dummy.matrix);
+      for (let face = 0; face < 4; face += 1) {
+        const angle = face * Math.PI / 2;
+        dummy.position.set(x + Math.sin(angle) * 0.918, 3, z + Math.cos(angle) * 0.918);
+        dummy.rotation.set(0, angle, 0);
+        dummy.scale.set(1.8, 3.2, 1);
+        dummy.updateMatrix();
+        washes.current.setMatrixAt(i * 4 + face, dummy.matrix);
+      }
+    });
+    [bands, trims, washes].forEach(({ current: mesh }) => {
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
+    });
+  }, [posts]);
+  useFrame(() => {
+    const glow = nightState.lampGlow;
+    bands.current.material.emissiveIntensity = glow * 1.6;
+    washes.current.visible = glow > 0.001;
+    washes.current.material.opacity = glow * 0.22;
+  });
+  return (
+    <group name="fence-pillar-lighting">
+      <instancedMesh name="fence-pillar-bands" ref={bands} args={[null, null, posts.length]} raycast={noRaycast}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshLambertMaterial color="#ded4bc" emissive="#ffe1a3" emissiveIntensity={0} />
+      </instancedMesh>
+      <instancedMesh ref={trims} args={[null, null, posts.length]} raycast={noRaycast}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshLambertMaterial color="#364038" />
+      </instancedMesh>
+      <instancedMesh name="fence-pillar-washes" ref={washes} args={[null, null, posts.length * 4]} raycast={noRaycast}>
+        <planeGeometry args={[1, 1]} />
+        <meshBasicMaterial map={getLampPoolTexture()} transparent opacity={0} depthWrite={false}
+          blending={THREE.AdditiveBlending} polygonOffset polygonOffsetFactor={-1} />
+      </instancedMesh>
+      <LampLighting anchors={anchors} lightCount={0} radius={9} groundY={0.06}
+        poolOpacity={0.2} haloOpacity={0.12} haloSize={1.2} />
     </group>
   );
 }

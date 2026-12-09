@@ -84,6 +84,19 @@ function buildBlockFurniture() {
     [589.5, 515, -Math.PI / 2], [589.5, 635, -Math.PI / 2],
   );
 
+  // One extra lantern per block. Opposite verges share a narrow footpath, so
+  // stagger the two sides and leave its centre and the existing benches clear.
+  [...westCol, ...aveEast].forEach((section) => {
+    const { right, top, bottom } = BLOCK_BOUNDS[section];
+    lamps.push([right + 1.1, top + (bottom - top) * 0.38]);
+  });
+  [...aveWest, ...eastCol].forEach((section) => {
+    const { left, top, bottom } = BLOCK_BOUNDS[section];
+    lamps.push([left - 1.1, top + (bottom - top) * 0.72]);
+  });
+  // Fill one gap on each larger block's quieter verge, away from the benches.
+  lamps.push([544, 345], [544, 582], [592.2, 323], [592.2, 525]);
+
   return {
     lamps: lamps.map(([mx, my]) => toWorld(mx, my)),
     benches: benches.map(([mx, my, rot]) => [...toWorld(mx, my), rot]),
@@ -176,13 +189,13 @@ function BlockFurniture() {
       <instancedMesh ref={lampBase} args={[unitBox, null, lamps.length]} castShadow receiveShadow raycast={noRaycast}>
         <meshLambertMaterial color={SLATE} />
       </instancedMesh>
-      <instancedMesh ref={lampPole} args={[poleGeo, null, lamps.length]} castShadow raycast={noRaycast}>
+      <instancedMesh name="block-lamp-poles" ref={lampPole} args={[poleGeo, null, lamps.length]} castShadow raycast={noRaycast}>
         <meshLambertMaterial color={IRON} />
       </instancedMesh>
       <instancedMesh ref={lampIron} args={[unitBox, null, lamps.length * LAMP_PARTS.iron.length]} castShadow raycast={noRaycast}>
         <meshLambertMaterial color={IRON} />
       </instancedMesh>
-      <instancedMesh ref={lampGlass} args={[unitBox, null, lamps.length]} raycast={noRaycast}>
+      <instancedMesh name="block-lamp-glass" ref={lampGlass} args={[unitBox, null, lamps.length]} raycast={noRaycast}>
         <meshLambertMaterial color="#e5dfcb" emissive="#ffe1a0" emissiveIntensity={0} />
       </instancedMesh>
       <LampLighting anchors={lightAnchors} />

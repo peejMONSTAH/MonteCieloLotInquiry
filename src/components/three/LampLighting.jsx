@@ -7,7 +7,8 @@ const noRaycast = () => null;
 
 // Every lantern gets a soft glow and a ground pool in two draw calls. A small,
 // fixed set of real lights follows the viewer to illuminate nearby stone and trees.
-export default function LampLighting({ anchors, lightCount = 4, power = 100, radius = 23, groundY = 0.12 }) {
+export default function LampLighting({ anchors, lightCount = 4, power = 100, radius = 23, groundY = 0.12,
+  poolOpacity = 0.48, haloOpacity = 0.72, haloSize = 2.4 }) {
   const pools = useRef(null);
   const halos = useRef(null);
   const lights = useRef([]);
@@ -37,8 +38,8 @@ export default function LampLighting({ anchors, lightCount = 4, power = 100, rad
   useFrame(({ camera }) => {
     const glow = nightState.lampGlow;
     pools.current.visible = halos.current.visible = glow > 0.001;
-    pools.current.material.opacity = glow * 0.48;
-    uniforms.opacity.value = glow * 0.72;
+    pools.current.material.opacity = glow * poolOpacity;
+    uniforms.opacity.value = glow * haloOpacity;
     if (glow > 0) {
       ranked.forEach((lamp) => {
         const [x, y, z] = lamp.position;
@@ -62,7 +63,7 @@ export default function LampLighting({ anchors, lightCount = 4, power = 100, rad
           blending={THREE.AdditiveBlending} polygonOffset polygonOffsetFactor={-1} />
       </instancedMesh>
       <instancedMesh ref={halos} args={[null, null, anchors.length]} raycast={noRaycast} frustumCulled={false}>
-        <planeGeometry args={[2.4, 2.4]} />
+        <planeGeometry args={[haloSize, haloSize]} />
         <shaderMaterial transparent depthWrite={false} blending={THREE.AdditiveBlending} uniforms={uniforms}
           vertexShader={`varying vec2 vUv;
             void main() {
