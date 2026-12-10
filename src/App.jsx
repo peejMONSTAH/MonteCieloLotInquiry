@@ -13,7 +13,7 @@ import StatusFilter from './components/StatusFilter';
 import VisitorGuide from './components/VisitorGuide';
 import EntranceGuide from './components/EntranceGuide';
 import WallView from './components/WallView';
-import IntroPage from './components/IntroPage';
+import IntroPage, { pageUrl } from './components/IntroPage';
 import AdminDrawingTool, { useAdminDrawing } from './components/admin/AdminDrawingTool';
 import { STATUS, WALL_FACES } from './constants';
 import { isApartment, nicheOf } from './lib/apartment';
@@ -32,6 +32,8 @@ function initialView() {
   if (adminMode) return 'directory';
   const params = new URLSearchParams(window.location.search);
   if (params.has('lot') || params.get('view') === 'directory' || window.location.hash === DIRECTORY_HASH) return 'directory';
+  // The website's page about the 3D directory (not the 3D directory itself).
+  if (params.get('view') === '3d-directory') return 'guide';
   return 'intro';
 }
 
@@ -379,9 +381,15 @@ export default function App() {
   const stageEyebrow = guide ? `Route · ${guide.route.meters} m` : wallShown ? 'Apartment niches'
     : block ? 'Lot plan' : 'Interactive map';
 
-  if (view === 'intro' && !adminMode) {
+  if ((view === 'intro' || view === 'guide') && !adminMode) {
     return (
       <IntroPage
+        key={view}
+        page={view === 'guide' ? 'directory' : 'home'}
+        onNavigate={(page, id) => {
+          window.history.pushState(null, '', pageUrl(page, id));
+          setView(page === 'directory' ? 'guide' : 'intro');
+        }}
         lots={lots}
         blocks={blocks}
         totals={totals}

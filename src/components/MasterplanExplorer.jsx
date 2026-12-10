@@ -96,7 +96,7 @@ export default function MasterplanExplorer({ lots, onSelectBlock, onOpenLandmark
             viewBox={`0 0 ${MAP.width} ${MAP.height}`}
             className="max-h-[540px] w-full max-w-[410px] rounded-2xl border border-line bg-[#e1e9e9] shadow-soft"
             role="img"
-            aria-label="Interactive masterplan of Monte Cielo Eternal Gardens blocks"
+            aria-label="Interactive masterplan of Monte Cielo Eternal Garden blocks"
           >
             <CemeteryGrounds showRoads showTrees showLabels showGate />
 

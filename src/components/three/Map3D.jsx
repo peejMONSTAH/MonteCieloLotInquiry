@@ -96,7 +96,7 @@ export default function Map3D({ lots, filters, selectedId, focusRequest, onSelec
       onWheel={() => { if (hint) dismissHint(); }}>
       <Canvas shadows="soft" flat dpr={[1, 1.5]} camera={{ fov: FOV, near: 2, far: 6000, position: [0, 600, 600] }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
-        aria-label="3D model of Monte Cielo Eternal Gardens. Drag to pan, right-drag to rotate, scroll to zoom."
+        aria-label="3D model of Monte Cielo Eternal Garden. Drag to pan, right-drag to rotate, scroll to zoom."
         onPointerMissed={() => setHovered(null)}>
         <Scene night={night} landmarkOpen={landmarkOpen} onLandmark={onLandmark} onLandmarkHover={setLandmarkHover} lots={lots} filters={filters} selectedId={selectedId} block={block} blockFrames={blockFrames}
           hovered={hovered} onHover={onHover} onPick={onPick} onBlockSelect={onBlockSelect}

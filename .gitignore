@@ -3,3 +3,4 @@ dist/
 pitch-video/out/
 .DS_Store
 *.log
+.env*.local

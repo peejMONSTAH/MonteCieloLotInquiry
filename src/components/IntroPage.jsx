@@ -1,11 +1,12 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import { APARTMENT_BLOCKS, MAX_INTERMENTS, STATUS, WALL_FACES, capacityOf } from '../constants';
-import { nicheOf } from '../lib/apartment';
+import { APARTMENT_BLOCKS, capacityOf } from '../constants';
 import { currency } from '../lib/format';
 import DeceasedSearch from './DeceasedSearch';
 import MasterplanExplorer from './MasterplanExplorer';
 import SearchBox from './SearchBox';
+import HeroCarousel from './intro/HeroCarousel';
 import Preloader from './intro/Preloader';
+import { SocialDock, SocialIconLinks, SocialSection } from './intro/Socials';
 import {
   CountUp,
   MagneticButton,
@@ -23,10 +24,20 @@ import {
   useTilt,
 } from './intro/motion';
 import './intro/motion.css';
+import {
+  AgentBand,
+  BookingSection,
+  LocationSection,
+  ProductsSection,
+  PromoBar,
+  ServicesSection,
+} from './intro/BusinessSections';
+import { BRAND, CONTACT } from './intro/siteContent';
 
 const ChapelPreview3D = lazy(() => import('./ChapelPreview3D'));
 
-const INTRO_SEEN_KEY = 'mc-intro-seen';
+// The cinematic intro plays on a visitor's first ever visit; add ?intro to the URL to replay it.
+const INTRO_SEEN_KEY = 'mc-first-visit-intro';
 
 const CHAPTERS = [
   {
@@ -45,7 +56,7 @@ const CHAPTERS = [
     num: '02',
     plate: 'PLATE 02 · SPATIAL INVENTORY',
     title: 'Every block, slab, and open space in 3D',
-    body: 'Pan, tilt, and orbit across all twenty-eight blocks. Occupied lots bear headstones, selected plots rise beneath a brass beacon, and every available lot shows transparent PHP pricing.',
+    body: 'Pan, tilt, and orbit across the grounds. Occupied lots bear headstones, selected plots rise beneath a brass beacon, and every available lot shows transparent PHP pricing.',
     image: '/intro/explore-lot.jpg',
     alt: '3D view of Block D1 with Lot D1-03-04 highlighted, showing price and inquiry options',
     cta: 'Open the 3D grounds',
@@ -84,7 +95,7 @@ const ARRIVAL_STEPS = [
   {
     step: '02',
     title: 'Proceed to the chapel roundabout',
-    body: 'Continue roughly 100 m along the tree-lined avenue, keeping right counterclockwise around the chapel plaza.',
+    body: 'Continue along the tree-lined avenue, keeping right as you go counterclockwise around the chapel plaza.',
   },
   {
     step: '03',
@@ -98,32 +109,39 @@ const ARRIVAL_STEPS = [
   },
 ];
 
-const LOT_OFFERINGS = [
-  {
-    type: 'single',
-    title: 'Single Lawn Lot',
-    detail: `Up to ${MAX_INTERMENTS} interments · Compact turf plot`,
-  },
-  {
-    type: 'double',
-    title: 'Double Lawn Lot',
-    detail: `Up to ${MAX_INTERMENTS} interments · Dual-width memorial`,
-  },
-  {
-    type: 'family',
-    title: 'Family Estate Lot',
-    detail: `Up to ${MAX_INTERMENTS} interments · Generational plot`,
-  },
-];
-
 const CINE_WORDS = 'Twenty-eight blocks. Tree-lined avenues. A chapel at the heart of it all — and every resting place, mapped.'.split(' ');
-const MARQUEE_WORDS = ['Remembrance', 'Serenity', 'Legacy', 'Sanctuary', 'Grace', 'Heritage'];
-const NAV = [
-  { id: 'masterplan', label: 'Masterplan' },
-  { id: 'directory', label: 'Directory' },
-  { id: 'offerings', label: 'Memorials' },
-  { id: 'arrival', label: 'Visiting' },
-];
+/* Two pages share this component: the home page and the 3D Directory page (?view=3d-directory).
+   A nav item with `page` lives on that page; the rest are sections of the current page. */
+const NAV = {
+  home: [
+    { id: 'products', label: 'Products' },
+    { id: 'services', label: 'Services' },
+    { id: 'top', label: '3D Directory', page: 'directory' },
+    { id: 'community', label: 'Follow us' },
+    { id: 'book', label: 'Book with us' },
+  ],
+  directory: [
+    { id: 'find', label: 'Find a loved one' },
+    { id: 'masterplan', label: 'Masterplan' },
+    { id: 'how-it-works', label: 'How it works' },
+    { id: 'arrival', label: 'Visiting' },
+    { id: 'location', label: 'Directions' },
+  ],
+};
+const PAGE_SECTIONS = {
+  home: ['products', 'services', 'directory-teaser', 'careers', 'community', 'book', 'location'],
+  directory: ['find', 'grounds', 'masterplan', 'how-it-works', 'arrival', 'location'],
+};
+
+/** URL of a page, optionally at one of its sections. */
+export function pageUrl(page, id) {
+  const url = new URL(window.location.href);
+  ['lot', 'directions'].forEach((name) => url.searchParams.delete(name));
+  if (page === 'directory') url.searchParams.set('view', '3d-directory');
+  else url.searchParams.delete('view');
+  url.hash = id ? id : '';
+  return url.pathname + url.search + url.hash;
+}
 
 function Arrow({ className = '' }) {
   return (
@@ -133,221 +151,6 @@ function Arrow({ className = '' }) {
   );
 }
 
-function NicheElevationPreview({ lots, onSelectBlock }) {
-  const [wallBlock, setWallBlock] = useState('N');
-  const [face, setFace] = useState(0);
-  const matrixRef = useRef(null);
-  const matrixInView = useInView(matrixRef);
-
-  const grid = useMemo(() => {
-    const spec = APARTMENT_BLOCKS[wallBlock];
-    if (!lots || !spec) return null;
-    const cells = new Map();
-    let available = 0;
-    let total = 0;
-    let minPrice = null;
-
-    for (const lot of lots) {
-      if (lot.section !== wallBlock) continue;
-      const niche = nicheOf(lot);
-      if (niche.face !== face) continue;
-      total += 1;
-      if (lot.status === 'available') {
-        available += 1;
-        if (lot.price !== null) minPrice = minPrice === null ? lot.price : Math.min(minPrice, lot.price);
-      }
-      cells.set(`${niche.level}-${niche.column}`, lot);
-    }
-    return { spec, cells, available, total, minPrice };
-  }, [lots, wallBlock, face]);
-
-  const levels = [4, 3, 2, 1];
-  const columns = Array.from({ length: 12 }, (_, i) => (face === 0 ? i + 1 : 12 - i));
-
-  return (
-    <div className="relative flex h-full flex-col justify-between overflow-hidden rounded-3xl border border-canopy/15 bg-canopy p-6 text-ivory shadow-float grain sm:p-8">
-      <div aria-hidden="true" className="aurora aurora-c opacity-60" />
-      <div className="relative">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.2em] text-brass-light">
-              Live architectural elevation
-            </p>
-            <h3 key={`${wallBlock}-${face}`} className="mt-1.5 animate-rise font-display text-3xl font-medium">
-              Block {wallBlock} · {WALL_FACES[face]}
-            </h3>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <div role="group" aria-label="Niche wall block" className="inline-flex rounded-xl border border-white/15 bg-deep/60 p-0.5 text-xs">
-              {['N', 'P'].map((code) => (
-                <button
-                  key={code}
-                  type="button"
-                  onClick={() => setWallBlock(code)}
-                  aria-pressed={wallBlock === code}
-                  className={`rounded-lg px-3 py-1.5 font-semibold transition duration-300 ${
-                    wallBlock === code ? 'bg-ivory text-canopy' : 'text-ivory/75 hover:text-ivory'
-                  }`}
-                >
-                  Block {code}
-                </button>
-              ))}
-            </div>
-            <div role="group" aria-label="Wall orientation" className="inline-flex rounded-xl border border-white/15 bg-deep/60 p-0.5 text-xs">
-              {WALL_FACES.map((label, idx) => (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={() => setFace(idx)}
-                  aria-pressed={face === idx}
-                  className={`rounded-lg px-3 py-1.5 font-medium transition duration-300 ${
-                    face === idx ? 'bg-brass text-deep' : 'text-ivory/75 hover:text-ivory'
-                  }`}
-                >
-                  {label.replace(' face', '')}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <p className="mt-3 text-sm leading-relaxed text-ivory/75">
-          Four-level double-sided columbarium walls along the eastern walk. Each niche holds 1 interment; live occupancy below reflects current records.
-        </p>
-
-        {/* Miniature architectural elevation matrix */}
-        <div ref={matrixRef} className={`mt-6 rounded-2xl border border-white/10 bg-deep/75 p-4 ${matrixInView ? 'is-in' : ''}`}>
-          <div className="mb-2 flex justify-between text-[0.65rem] font-medium uppercase tracking-[0.16em] text-ivory/50">
-            <span>{face === 0 ? '← North' : '← South'}</span>
-            <span>{face === 0 ? 'South →' : 'North →'}</span>
-          </div>
-          <div key={`${wallBlock}-${face}`} className="space-y-1.5">
-            {levels.map((level, row) => (
-              <div key={level} className="grid grid-cols-[1.5rem_repeat(12,minmax(0,1fr))] items-center gap-1.5">
-                <span className="text-[0.6875rem] font-medium tabular-nums text-ivory/55">L{level}</span>
-                {columns.map((col, idx) => {
-                  const lot = grid?.cells.get(`${level}-${col}`);
-                  const color = lot ? STATUS[lot.status]?.color : '#28453d';
-                  return (
-                    <span
-                      key={col}
-                      title={lot ? `${lot.id} · ${STATUS[lot.status].label}` : `L${level} C${col}`}
-                      className="niche-cell h-5 rounded-[3px] transition duration-300 hover:-translate-y-0.5 hover:!opacity-100"
-                      style={{
-                        backgroundColor: color,
-                        opacity: lot?.status === 'available' ? 0.92 : 0.48,
-                        animationDelay: `${row * 70 + idx * 32}ms`,
-                      }}
-                    />
-                  );
-                })}
-              </div>
-            ))}
-          </div>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3 text-xs text-ivory/70">
-            <div className="flex flex-wrap items-center gap-4">
-              {['available', 'reserved', 'occupied'].map((status) => (
-                <span key={status} className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: STATUS[status].color }} />
-                  {STATUS[status].label}
-                </span>
-              ))}
-            </div>
-            {grid && (
-              <span className="font-medium tabular-nums text-brass-light">
-                {grid.available} of {grid.total} niches open on this face
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="relative mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-white/15 pt-5">
-        <div>
-          <p className="text-xs text-ivory/60">Niches listed from</p>
-          <p className="font-display text-2xl font-medium tabular-nums">
-            {grid?.minPrice !== null && grid?.minPrice !== undefined ? currency.format(grid.minPrice) : 'View wall'}
-          </p>
-        </div>
-        <MagneticButton
-          onClick={() => onSelectBlock(wallBlock)}
-          className="btn-shine group inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brass px-5 py-2.5 text-sm font-semibold text-deep hover:bg-brass-light"
-        >
-          Open Block {wallBlock} Elevation <Arrow />
-        </MagneticButton>
-      </div>
-    </div>
-  );
-}
-
-function InquiryLedger() {
-  const [sent, setSent] = useState(false);
-
-  if (sent) {
-    return (
-      <div role="status" className="animate-rise rounded-3xl border border-line bg-white p-8 shadow-soft sm:p-10">
-        <svg aria-hidden="true" width="56" height="56" viewBox="0 0 56 56" fill="none" className="text-forest">
-          <circle className="tick-circle" cx="28" cy="28" r="25" stroke="currentColor" strokeWidth="2" />
-          <path className="tick-mark" d="M18 29l7 7 13-15" stroke="#a8844b" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        <p className="eyebrow mt-5">Inquiry recorded</p>
-        <h3 className="mt-2 font-display text-3xl font-medium text-canopy">We have noted your request</h3>
-        <p className="mt-3 text-sm leading-relaxed text-muted">
-          Thank you for your interest in Monte Cielo Eternal Gardens. In this prototype, inquiry details are recorded locally in the browser console.
-        </p>
-        <button type="button" onClick={() => setSent(false)} className="secondary-button mt-6">
-          Submit another inquiry
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        console.info('Park inquiry', Object.fromEntries(new FormData(event.currentTarget)));
-        setSent(true);
-      }}
-      className="rounded-3xl border border-line bg-white p-6 shadow-soft transition duration-500 focus-within:shadow-float sm:p-9"
-    >
-      <p className="eyebrow">Private consultation</p>
-      <h3 className="mt-1.5 font-display text-3xl font-medium text-canopy">Arrange a grounds visit</h3>
-      <p className="mt-2 text-sm text-muted">
-        Demo inquiry ledger—enter sample details or select any available lot inside the 3D directory.
-      </p>
-
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <label className="block text-sm font-medium text-ink">
-          Full name
-          <input name="name" className="field mt-1.5 w-full" placeholder="e.g. Elena Santos" required maxLength={100} autoComplete="name" />
-        </label>
-        <label className="block text-sm font-medium text-ink">
-          Email or phone
-          <input name="contact" className="field mt-1.5 w-full" placeholder="e.g. 0917 000 0000" required maxLength={150} />
-        </label>
-      </div>
-      <label className="mt-4 block text-sm font-medium text-ink">
-        Notes or preferred section
-        <textarea
-          name="message"
-          rows={3}
-          required
-          maxLength={1500}
-          className="field mt-1.5 w-full resize-none"
-          defaultValue="I would like to schedule a visit or inquire about available lawn lots and niche walls."
-        />
-      </label>
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-        <span className="text-xs text-muted">Submissions log locally in demo mode</span>
-        <button type="submit" className="primary-button btn-shine group">Send inquiry <Arrow /></button>
-      </div>
-    </form>
-  );
-}
-
-/* A pinned, scroll-scrubbed reveal of the aerial view: the frame opens to full bleed
-   while the statement lights up word by word. */
 function CinematicAerial({ reduced, onOpenDirectory }) {
   const ref = useRef(null);
   useScrollProgress(ref, {
@@ -399,41 +202,6 @@ function CinematicAerial({ reduced, onOpenDirectory }) {
           </div>
         </div>
       </div>
-    </section>
-  );
-}
-
-function MarqueeBand() {
-  const row = [...MARQUEE_WORDS, ...MARQUEE_WORDS];
-  return (
-    <section aria-hidden="true" className="marquee-wrap relative overflow-hidden border-y border-line bg-ivory py-10 sm:py-14">
-      <div className="marquee">
-        {[0, 1].map((copy) => (
-          <div key={copy} className="flex shrink-0 items-center">
-            {row.map((word, i) => (
-              <span key={`${copy}-${i}`} className="flex items-center">
-                <span className={`px-8 font-display text-6xl leading-none tracking-[-0.03em] text-canopy sm:text-8xl ${i % 2 ? 'italic text-brass' : ''}`}>
-                  {word}
-                </span>
-                <span className="text-2xl text-brass-light">✦</span>
-              </span>
-            ))}
-          </div>
-        ))}
-      </div>
-      <div className="marquee is-reverse mt-6">
-        {[0, 1].map((copy) => (
-          <div key={copy} className="flex shrink-0 items-center">
-            {row.map((word, i) => (
-              <span key={`${copy}-${i}`} className="px-6 text-xs font-semibold uppercase tracking-[0.4em] text-muted/80">
-                {word} · General Santos City
-              </span>
-            ))}
-          </div>
-        ))}
-      </div>
-      <div className="pointer-events-none absolute inset-y-0 left-0 w-24 bg-gradient-to-r from-ivory to-transparent sm:w-48" />
-      <div className="pointer-events-none absolute inset-y-0 right-0 w-24 bg-gradient-to-l from-ivory to-transparent sm:w-48" />
     </section>
   );
 }
@@ -565,7 +333,93 @@ function ChapterGallery({ reduced, onTrigger }) {
   );
 }
 
+const TEASER_POINTS = [
+  { title: 'Search by name or lot ID', body: 'Life dates, block, row and lot in seconds.', icon: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm9 16-4.35-4.35' },
+  { title: 'Walk straight to them', body: 'A route from the main gate, turn by turn.', icon: 'M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21zm0-9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z' },
+  { title: 'See what is open', body: 'Live availability and prices, lot by lot.', icon: 'M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v5H4zM13 14h7v5h-7z' },
+];
+
+/* Home page: a short introduction to the 3D Lot Directory, which has its own page. */
+function DirectoryTeaser({ available, onOpen, moreProps }) {
+  const frameRef = useTilt(4);
+  const sectionRef = useSpotlight();
+  return (
+    <section ref={sectionRef} id="directory-teaser" aria-labelledby="directory-teaser-heading" className="spotlight grain relative scroll-mt-16 overflow-hidden bg-deep text-ivory">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+        <div className="aurora aurora-a" />
+        <div className="aurora aurora-c" />
+      </div>
+      <div className="relative z-[2] mx-auto grid max-w-[1380px] items-center gap-14 px-4 py-24 sm:px-8 lg:grid-cols-12 lg:py-28">
+        <div className="lg:col-span-5">
+          <Reveal variant="fade">
+            <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.24em] text-brass-light">3D Lot Directory</p>
+          </Reveal>
+          <RevealHeading
+            id="directory-teaser-heading"
+            text="Find a loved one, then walk straight to them"
+            className="mt-3 font-display text-4xl font-medium leading-[1.05] sm:text-[3.4rem]"
+          />
+          <Reveal variant="blur" delay={200}>
+            <p className="mt-5 max-w-lg text-base leading-relaxed text-ivory/70">
+              Explore the whole park in 3D before you visit — every lawn block and niche wall, from your phone or computer.
+            </p>
+          </Reveal>
+          <ul className="mt-9 space-y-5">
+            {TEASER_POINTS.map((point, i) => (
+              <Reveal as="li" key={point.title} variant="left" delay={250 + i * 110} className="flex gap-4">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-white/15 bg-white/5 text-brass-light">
+                  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={point.icon} /></svg>
+                </span>
+                <span>
+                  <span className="block font-semibold text-ivory">{point.title}</span>
+                  <span className="mt-0.5 block text-sm text-ivory/60">{point.body}</span>
+                </span>
+              </Reveal>
+            ))}
+          </ul>
+          <Reveal variant="up" delay={550} className="mt-10 flex flex-wrap items-center gap-3">
+            <MagneticButton onClick={onOpen} className="btn-shine group inline-flex min-h-12 items-center gap-2 rounded-xl bg-brass px-6 py-2.5 text-sm font-semibold text-deep hover:bg-brass-light">
+              Open 3D Directory <Arrow />
+            </MagneticButton>
+            <a {...moreProps} className="group inline-flex min-h-12 items-center gap-2 rounded-xl border border-white/25 px-6 py-2.5 text-sm font-semibold text-ivory transition hover:border-brass-light hover:bg-white/10">
+              See how it works
+            </a>
+          </Reveal>
+        </div>
+
+        <Reveal variant="right" delay={150} className="lg:col-span-7">
+          <div className="relative pb-10 sm:pb-14">
+            <div ref={frameRef} className="overflow-hidden rounded-2xl border border-white/15 bg-[#0b1b17] shadow-[0_50px_100px_-40px_rgba(0,0,0,0.9)]">
+              <div className="flex items-center gap-1.5 border-b border-white/10 px-4 py-2.5" aria-hidden="true">
+                <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
+                <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
+                <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
+                <span className="ml-3 hidden truncate text-[0.7rem] text-ivory/45 sm:inline">Monte Cielo · 3D Lot Directory</span>
+              </div>
+              <img src="/intro/route-desktop.jpg" alt="The 3D Lot Directory showing a walking route from the main gate to Lot E1-07-01" loading="lazy" className="block w-full" />
+            </div>
+            <div className="teaser-phone absolute -bottom-2 left-4 w-[26%] min-w-[96px] max-w-[170px] rounded-[1.4rem] border-[4px] border-[#071411] bg-[#071411] p-1 shadow-[0_30px_60px_-20px_rgba(0,0,0,0.9)] sm:left-8">
+              <img src="/intro/mobile-route.png" alt="" loading="lazy" className="w-full rounded-[1.05rem]" />
+            </div>
+            {available > 0 && (
+              <div className="absolute -top-4 right-4 flex items-center gap-2 rounded-full border border-white/15 bg-deep/85 px-4 py-2 text-xs font-semibold text-ivory backdrop-blur-md sm:right-8">
+                <span className="relative flex h-2 w-2" aria-hidden="true">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#87bfa7] opacity-70 motion-reduce:animate-none" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-[#87bfa7]" />
+                </span>
+                <span className="tabular-nums">{available.toLocaleString()} lots available now</span>
+              </div>
+            )}
+          </div>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
 export default function IntroPage({
+  page = 'home',
+  onNavigate,
   lots,
   blocks,
   totals,
@@ -581,7 +435,9 @@ export default function IntroPage({
   const [heroTab, setHeroTab] = useState('people');
   const [showLoader, setShowLoader] = useState(() => {
     try {
-      return !sessionStorage.getItem(INTRO_SEEN_KEY) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+      if (new URLSearchParams(window.location.search).has('intro')) return true;
+      return !localStorage.getItem(INTRO_SEEN_KEY);
     } catch {
       return false;
     }
@@ -589,17 +445,22 @@ export default function IntroPage({
   const [ready, setReady] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const leaveTimer = useRef(0);
+  const [bookingRequest, setBookingRequest] = useState(null);
   const header = useHeaderState();
-  const activeSection = useActiveSection(NAV.map((n) => n.id));
+  const nav = NAV[page];
+  const activeSection = useActiveSection(nav.filter((n) => !n.page).map((n) => n.id));
 
   const heroRef = useSpotlight();
   useScrollProgress(heroRef, { mode: 'exit', disabled: reduced });
+  // The finder section now sits below the opening carousel, so it animates in on scroll.
+  const findInView = useInView(heroRef);
+  const findShown = ready && findInView;
   const arrivalRef = useSpotlight();
   const phoneRef = useRef(null);
   useScrollProgress(phoneRef, { disabled: reduced });
 
   useEffect(() => {
-    try { sessionStorage.setItem(INTRO_SEEN_KEY, '1'); } catch { /* storage unavailable */ }
+    try { localStorage.setItem(INTRO_SEEN_KEY, '1'); } catch { /* storage unavailable */ }
     if (showLoader) return undefined;
     // Two frames so the hidden state paints before the entrance transition starts.
     let inner = 0;
@@ -612,6 +473,15 @@ export default function IntroPage({
   }, []);
 
   useEffect(() => () => clearTimeout(leaveTimer.current), []);
+
+  // Arriving from the other page: start at its top, or at the section named in the URL.
+  useEffect(() => {
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    const el = id && id !== 'top' ? document.getElementById(id) : null;
+    if (!el) { window.scrollTo({ top: 0 }); return undefined; }
+    const timer = setTimeout(() => el.scrollIntoView({ block: 'start' }), 60);
+    return () => clearTimeout(timer);
+  }, []);
 
   /** Sweep a curtain over the page, then hand off to the 3D directory. */
   const leaveWith = (fn) => (...args) => {
@@ -646,20 +516,59 @@ export default function IntroPage({
       .map((lot) => lot.price);
     const minPrice = openPrices.length ? Math.min(...openPrices) : null;
 
-    const offerings = LOT_OFFERINGS.map((item) => {
-      const matching = lots.filter((lot) => !APARTMENT_BLOCKS[lot.section] && lot.type === item.type);
-      const open = matching.filter((lot) => lot.status === 'available');
-      const prices = open.map((lot) => lot.price).filter((p) => p !== null);
-      return {
-        ...item,
-        available: open.length,
-        total: matching.length,
-        from: prices.length ? Math.min(...prices) : null,
-      };
-    });
-
-    return { totalLots, availableLots, totalSpaces, minPrice, offerings };
+    return { totalLots, availableLots, totalSpaces, minPrice };
   }, [lots, totals]);
+
+  /** Pre-select a product or service in the booking form and bring the form into view. */
+  function pickForBooking(id) {
+    setBookingRequest({ id, at: Date.now() });
+    goTo('book');
+  }
+
+  const liveInventory = useMemo(() => {
+    if (!lots) return null;
+    const summarize = (subset) => {
+      const open = subset.filter((lot) => lot.status === 'available');
+      const prices = open.map((lot) => lot.price).filter((p) => p !== null);
+      return { open: open.length, from: prices.length ? Math.min(...prices) : null };
+    };
+    return {
+      lawn: summarize(lots.filter((lot) => !APARTMENT_BLOCKS[lot.section])),
+      niche: summarize(lots.filter((lot) => APARTMENT_BLOCKS[lot.section])),
+    };
+  }, [lots]);
+
+  function scrollToId(id) {
+    document.getElementById(id)?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+  }
+
+  /** Go to a section, switching pages when it lives on the other one. */
+  function goTo(id, targetPage) {
+    const owner = targetPage ?? (PAGE_SECTIONS[page].includes(id) ? page : page === 'home' ? 'directory' : 'home');
+    if (owner === page && document.getElementById(id)) scrollToId(id);
+    else onNavigate?.(owner, id);
+  }
+
+  /** Link props for a section anywhere on the site. */
+  function linkTo(id, targetPage) {
+    const owner = targetPage ?? (PAGE_SECTIONS[page].includes(id) ? page : page === 'home' ? 'directory' : 'home');
+    return {
+      href: owner === page ? `#${id}` : pageUrl(owner, id),
+      onClick: (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+        event.preventDefault();
+        goTo(id, owner);
+      },
+    };
+  }
+
+  function handleHeroAction(action) {
+    if (action === 'book') scrollToId('book');
+    else if (action === 'finder') goTo('find', 'directory');
+    else if (action === 'directory') go.directory();
+    else if (action === 'agents') scrollToId('careers');
+    else pickForBooking(action);
+  }
 
   function triggerChapter(action) {
     if (action.type === 'finder') go.finder(action.tab);
@@ -705,30 +614,33 @@ export default function IntroPage({
         </div>
       )}
 
+      <PromoBar onAvail={() => goTo('book', 'home')} />
+      <SocialDock />
+
       {/* Header */}
       <header
         className={`site-header sticky top-0 z-40 text-ivory ${header.hidden ? 'is-hidden' : ''} ${
           header.scrolled ? 'border-b border-white/10 bg-deep/80 shadow-[0_10px_40px_-20px_rgba(0,0,0,0.6)] backdrop-blur-xl' : 'bg-deep'
         }`}
       >
-        <div className={`mx-auto flex max-w-[1380px] items-center justify-between gap-6 px-4 transition-[height] duration-500 sm:px-8 ${header.scrolled ? 'h-14' : 'h-[4.5rem]'}`}>
-          <a href="#top" className="group flex items-center gap-3 rounded-lg">
-            <img src="/brand/monte-cielo-logo.png" alt="" width="240" height="112" className="h-9 w-auto transition duration-500 group-hover:rotate-[-4deg] group-hover:brightness-110" />
+        <div className={`mx-auto flex max-w-[1380px] items-center justify-between gap-3 px-4 sm:gap-6 transition-[height] duration-500 sm:px-8 ${header.scrolled ? 'h-14' : 'h-[4.5rem]'}`}>
+          <a {...(page === 'home' ? { href: '#top' } : linkTo('top', 'home'))} aria-label={`${BRAND.name} home`} className="group flex shrink-0 items-center gap-2.5 rounded-lg sm:gap-3">
+            <img src="/brand/monte-cielo-logo.png" alt="" width="240" height="112" className="h-8 w-auto transition duration-500 group-hover:rotate-[-4deg] sm:h-9 group-hover:brightness-110" />
             <span className="leading-none">
-              <span className="block font-display text-[1.35rem] font-normal leading-none">Monte Cielo</span>
-              <span className="mt-1 block text-[0.6rem] font-semibold uppercase tracking-[0.34em] text-brass-light transition-[letter-spacing] duration-500 group-hover:tracking-[0.42em]">
-                Eternal Gardens
+              <span className="block whitespace-nowrap font-display text-[1.2rem] font-normal leading-none sm:text-[1.35rem]">Monte Cielo</span>
+              <span className="mt-1 block whitespace-nowrap text-[0.55rem] font-semibold uppercase tracking-[0.3em] text-brass-light sm:text-[0.6rem] sm:tracking-[0.34em] transition-[letter-spacing] duration-500 group-hover:tracking-[0.42em]">
+                {BRAND.sub}
               </span>
             </span>
           </a>
 
           <nav aria-label="Primary" className="hidden items-center gap-8 text-[0.875rem] font-medium text-ivory/75 md:flex">
-            {NAV.map((item) => (
+            {nav.map((item) => (
               <a
-                key={item.id}
-                href={`#${item.id}`}
-                aria-current={activeSection === item.id ? 'location' : undefined}
-                className={`nav-link transition hover:text-ivory ${activeSection === item.id ? 'is-active text-ivory' : ''}`}
+                key={item.id + (item.page ?? '')}
+                {...linkTo(item.id, item.page)}
+                aria-current={!item.page && activeSection === item.id ? 'location' : undefined}
+                className={`nav-link transition hover:text-ivory ${!item.page && activeSection === item.id ? 'is-active text-ivory' : ''}`}
               >
                 {item.label}
               </a>
@@ -736,21 +648,12 @@ export default function IntroPage({
           </nav>
 
           <div className="flex items-center gap-4">
-            {metrics?.availableLots > 0 && (
-              <span className="hidden items-center gap-2 text-xs text-ivory/70 lg:inline-flex">
-                <span className="relative flex h-1.5 w-1.5">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#87bfa7] opacity-70 motion-reduce:animate-none" />
-                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#87bfa7]" />
-                </span>
-                <span className="tabular-nums">{metrics.availableLots.toLocaleString()} available</span>
-              </span>
-            )}
             <MagneticButton
               strength={0.2}
               onClick={go.directory}
-              className="btn-shine group inline-flex min-h-10 items-center gap-2 rounded-xl bg-ivory px-4 py-2 text-sm font-semibold text-canopy hover:bg-brass-soft"
+              className="btn-shine group inline-flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-ivory px-3.5 py-2 text-sm font-semibold text-canopy hover:bg-brass-soft sm:px-4"
             >
-              Open 3D Directory <Arrow />
+              <span><span className="hidden sm:inline">Open </span>3D Directory</span> <Arrow />
             </MagneticButton>
           </div>
         </div>
@@ -758,8 +661,38 @@ export default function IntroPage({
       </header>
 
       <main id="top">
-        {/* Act I — Sanctuary hero with the live 3D chapel */}
-        <section ref={heroRef} className="spotlight grain relative overflow-x-clip bg-deep text-ivory">
+        {page === 'home' ? (
+          <>
+        {/* Act I — Opening carousel, as on the live site */}
+        <HeroCarousel ready={ready} onAction={handleHeroAction} />
+
+        <ProductsSection
+          live={liveInventory}
+          onPick={pickForBooking}
+          onExploreLawn={go.directory}
+          onExploreNiche={() => go.block('N')}
+        />
+
+        <ServicesSection onPick={pickForBooking} />
+
+        <DirectoryTeaser
+          available={metrics?.availableLots}
+          onOpen={go.directory}
+          moreProps={linkTo('how-it-works', 'directory')}
+        />
+
+        <AgentBand />
+
+        <SocialSection />
+
+        {/* Act VIII — Book with us, contact and location */}
+        <BookingSection request={bookingRequest} />
+        <LocationSection />
+          </>
+        ) : (
+          <>
+        {/* Page opening — find a loved one, with the live 3D chapel */}
+        <section ref={heroRef} id="find" className="spotlight grain relative scroll-mt-16 overflow-x-clip bg-deep text-ivory">
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
             <div className="aurora aurora-a" />
             <div className="aurora aurora-b" />
@@ -767,29 +700,29 @@ export default function IntroPage({
             <Particles count={70} />
           </div>
 
-          <div className="relative z-[2] mx-auto grid max-w-[1380px] grid-cols-1 items-center gap-12 px-4 pb-20 pt-10 sm:px-8 sm:pb-28 sm:pt-14 lg:min-h-[calc(100dvh-4.5rem)] lg:grid-cols-12 lg:gap-10 lg:py-20">
+          <div className="relative z-[2] mx-auto grid max-w-[1380px] grid-cols-1 items-center gap-12 px-4 pb-20 pt-10 sm:px-8 sm:pb-28 sm:pt-14 lg:grid-cols-12 lg:gap-10 lg:py-20">
             <div className="hero-copy relative z-20 lg:col-span-5">
-              <Reveal variant="fade" when={ready} className="flex items-center gap-3">
-                <span className={`draw-line w-10 bg-brass-light ${ready ? 'is-in' : ''}`} />
+              <Reveal variant="fade" when={findShown} className="flex items-center gap-3">
+                <span className={`draw-line w-10 bg-brass-light ${findShown ? 'is-in' : ''}`} />
                 <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.24em] text-brass-light">
-                  General Santos City · Memorial Sanctuary
+                  3D Lot Directory
                 </p>
               </Reveal>
-              <h1 className={`mt-5 font-display text-[2.75rem] font-normal leading-[0.98] tracking-[-0.02em] sm:text-[3.75rem] xl:text-[4.6rem] ${ready ? 'is-in' : ''}`}>
+              <h1 className={`mt-5 font-display text-[2.75rem] font-normal leading-[0.98] tracking-[-0.02em] sm:text-[3.75rem] xl:text-[4.6rem] ${findShown ? 'is-in' : ''}`}>
                 <SplitWords
                   baseDelay={120}
                   step={85}
                   words={[...'Every visit begins with a'.split(' '), <><em className="gold-shimmer font-normal italic">name</em>.</>]}
                 />
               </h1>
-              <Reveal variant="blur" when={ready} delay={650}>
+              <Reveal variant="blur" when={findShown} delay={650}>
                 <p className="mt-6 max-w-lg text-[1.025rem] leading-[1.68] text-ivory/75">
-                  Monte Cielo Eternal Gardens brings serene landscaped avenues, a roundabout chapel, and a living 3D lot directory into one quiet experience—guiding every visitor from the main gate to the exact resting place.
+                  Search by name or lot ID, then follow a walking route from the main gate to the exact resting place.
                 </p>
               </Reveal>
 
               {/* Quick-find tablet */}
-              <Reveal variant="up" when={ready} delay={820}>
+              <Reveal variant="up" when={findShown} delay={820}>
                 <div className="mt-8 rounded-2xl border border-white/15 bg-ivory p-4 text-ink shadow-[0_30px_80px_-30px_rgba(0,0,0,0.65)] ring-1 ring-brass-light/0 transition duration-500 focus-within:ring-4 focus-within:ring-brass-light/30">
                   <div role="tablist" aria-label="Quick directory lookup" className="relative mb-3 grid grid-cols-2 gap-1 rounded-xl bg-paper p-1">
                     <span
@@ -826,7 +759,7 @@ export default function IntroPage({
                 </div>
               </Reveal>
 
-              <Reveal variant="fade" when={ready} delay={1000} className="mt-6 flex flex-wrap items-center gap-5 text-sm">
+              <Reveal variant="fade" when={findShown} delay={1000} className="mt-6 flex flex-wrap items-center gap-5 text-sm">
                 <button
                   type="button"
                   onClick={go.directory}
@@ -834,10 +767,6 @@ export default function IntroPage({
                 >
                   Enter 3D Grounds <Arrow />
                 </button>
-                <a href="#masterplan" className="text-ivory/75 underline-offset-4 transition hover:text-ivory hover:underline">
-                  Inspect 28-block plan
-                </a>
-                <span className="text-xs text-ivory/45">Demo dataset</span>
               </Reveal>
             </div>
 
@@ -847,7 +776,7 @@ export default function IntroPage({
                 <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 hidden aspect-square w-[112%] -translate-x-1/2 -translate-y-1/2 lg:block">
                   <div className="hero-orbit" />
                 </div>
-                <Reveal variant="clip" when={ready} delay={350}>
+                <Reveal variant="clip" when={findShown} delay={350}>
                   <Suspense
                     fallback={(
                       <div className="aspect-[4/3] w-full overflow-hidden rounded-2xl border border-white/15 bg-canopy lg:aspect-[5/4]">
@@ -862,17 +791,6 @@ export default function IntroPage({
             </div>
           </div>
 
-          <Reveal
-            variant="fade"
-            when={ready}
-            delay={1400}
-            className="pointer-events-none absolute bottom-6 left-1/2 hidden -translate-x-1/2 lg:block"
-          >
-            <a href="#grounds" className="scroll-cue pointer-events-auto text-[0.65rem] font-semibold uppercase tracking-[0.3em] text-ivory/50 transition hover:text-ivory">
-              <span className="scroll-cue-line" />
-              Scroll
-            </a>
-          </Reveal>
         </section>
 
         {/* Act II — Ledger */}
@@ -907,7 +825,7 @@ export default function IntroPage({
             <div className="max-w-2xl">
               <Reveal variant="fade"><p className="eyebrow">Interactive masterplan</p></Reveal>
               <RevealHeading
-                text="Orient yourself across all twenty-eight blocks"
+                text="Find your way before you arrive"
                 className="mt-2.5 font-display text-4xl font-medium leading-[1.06] text-canopy sm:text-6xl"
               />
             </div>
@@ -923,10 +841,8 @@ export default function IntroPage({
           </Reveal>
         </section>
 
-        <MarqueeBand />
-
         {/* Act V — Four chapters */}
-        <section id="directory" className="scroll-mt-16 border-b border-line bg-white py-24 sm:py-32">
+        <section id="how-it-works" className="scroll-mt-16 border-b border-line bg-white py-24 sm:py-32">
           <div className="mx-auto max-w-[1380px] px-4 sm:px-8">
             <div className="flex flex-wrap items-end justify-between gap-6">
               <div className="max-w-2xl">
@@ -941,77 +857,6 @@ export default function IntroPage({
               </Reveal>
             </div>
             <ChapterGallery reduced={reduced} onTrigger={triggerChapter} />
-          </div>
-        </section>
-
-        {/* Act VI — Offerings & live niche wall */}
-        <section id="offerings" className="mx-auto max-w-[1380px] scroll-mt-16 px-4 py-24 sm:px-8 sm:py-32">
-          <div className="grid gap-12 lg:grid-cols-12 lg:items-stretch">
-            <div className="flex flex-col justify-between lg:col-span-5">
-              <div>
-                <Reveal variant="fade"><p className="eyebrow">Memorial offerings</p></Reveal>
-                <RevealHeading
-                  text="Lawn plots & columbarium niches"
-                  className="mt-2.5 font-display text-4xl font-medium leading-[1.06] text-canopy sm:text-5xl"
-                />
-                <Reveal variant="blur" delay={200}>
-                  <p className="mt-4 text-base leading-relaxed text-muted">
-                    Whether selecting a serene turf lot beneath mature trees or a sheltered niche along the eastern wall, every space lists real-time availability and transparent pricing.
-                  </p>
-                </Reveal>
-
-                <div className="mt-8 border-b border-line">
-                  {(metrics?.offerings ?? LOT_OFFERINGS.map((o) => ({ ...o, available: null, total: null, from: null }))).map((item, i) => (
-                    <Reveal key={item.type} variant="left" delay={i * 120} className="offer-row flex items-center justify-between gap-4 border-t border-line py-5">
-                      <div>
-                        <h3 className="font-display text-2xl font-medium text-canopy">{item.title}</h3>
-                        <p className="mt-1 text-xs text-muted">{item.detail}</p>
-                        {item.available !== null && (
-                          <p className="mt-1.5 text-xs font-semibold tabular-nums text-forest">
-                            {item.available.toLocaleString()} of {item.total.toLocaleString()} open
-                          </p>
-                        )}
-                      </div>
-                      <div className="text-right">
-                        <p className="text-[0.6875rem] uppercase tracking-[0.14em] text-muted">From</p>
-                        <p className="font-display text-2xl font-medium tabular-nums text-ink">
-                          {item.from !== null ? currency.format(item.from) : '—'}
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => go.finder('lots')}
-                          className="group mt-1 inline-flex items-center gap-1 text-xs font-semibold text-forest underline-offset-4 hover:underline"
-                        >
-                          Search lots <Arrow />
-                        </button>
-                      </div>
-                    </Reveal>
-                  ))}
-                </div>
-              </div>
-
-              <Reveal variant="up" delay={200}>
-                <button
-                  type="button"
-                  onClick={go.directory}
-                  className="group mt-8 flex w-full items-center gap-4 rounded-2xl border border-line bg-white p-4 text-left transition duration-500 hover:-translate-y-1 hover:shadow-float"
-                >
-                  <span className="h-16 w-24 shrink-0 overflow-hidden rounded-xl">
-                    <img src="/intro/aerial.jpg" alt="" className="h-full w-full object-cover transition duration-700 group-hover:scale-110" />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-sm font-semibold text-canopy">Compare every block side by side</span>
-                    <span className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-forest">
-                      Launch full 3D directory <Arrow />
-                    </span>
-                  </span>
-                </button>
-              </Reveal>
-            </div>
-
-            <Reveal variant="right" delay={150} className="lg:col-span-7">
-              <NicheElevationPreview lots={lots} onSelectBlock={go.block} />
-            </Reveal>
           </div>
         </section>
 
@@ -1069,12 +914,12 @@ export default function IntroPage({
               </ol>
 
               <Reveal variant="up" delay={300} className="mt-12 flex flex-wrap gap-3">
-                <MagneticButton
-                  onClick={() => go.finder('people')}
-                  className="btn-shine group inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brass px-6 py-2.5 text-sm font-semibold text-deep hover:bg-brass-light"
+                <a
+                  href="#location"
+                  className="btn-shine group inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brass px-6 py-2.5 text-sm font-semibold text-deep transition hover:bg-brass-light"
                 >
-                  Find a loved one <Arrow />
-                </MagneticButton>
+                  Get directions <Arrow />
+                </a>
                 <MagneticButton
                   onClick={() => go.landmark('entrance')}
                   className="inline-flex min-h-12 items-center justify-center rounded-xl border border-white/25 px-6 py-2.5 text-sm font-semibold text-ivory hover:border-brass-light hover:bg-white/10"
@@ -1086,31 +931,9 @@ export default function IntroPage({
           </div>
         </section>
 
-        {/* Act VIII — Private consultation */}
-        <section id="inquire" className="mx-auto max-w-[1380px] px-4 py-24 sm:px-8 sm:py-32">
-          <div className="grid items-center gap-12 lg:grid-cols-12">
-            <div className="lg:col-span-5">
-              <Reveal variant="fade"><p className="eyebrow">Monte Cielo Eternal Gardens</p></Reveal>
-              <RevealHeading
-                text="Plan quietly, at your own pace"
-                className="mt-2.5 font-display text-4xl font-medium leading-[1.06] text-canopy sm:text-5xl"
-              />
-              <Reveal variant="blur" delay={200}>
-                <p className="mt-4 text-base leading-relaxed text-muted">
-                  Browse any available plot in 3D, review interment capacity and listed PHP pricing, or leave a note for our grounds team.
-                </p>
-              </Reveal>
-              <Reveal variant="up" delay={300}>
-                <MagneticButton onClick={go.directory} className="secondary-button group mt-7">
-                  Open 3D Lot Directory <Arrow />
-                </MagneticButton>
-              </Reveal>
-            </div>
-            <Reveal variant="up" delay={150} className="lg:col-span-7">
-              <InquiryLedger />
-            </Reveal>
-          </div>
-        </section>
+        <LocationSection />
+          </>
+        )}
       </main>
 
       <footer className="relative overflow-hidden border-t border-white/10 bg-deep text-ivory grain">
@@ -1123,20 +946,58 @@ export default function IntroPage({
             className="wordmark select-none whitespace-nowrap text-center font-display font-normal"
           />
         </div>
-        <div className="relative mx-auto flex max-w-[1380px] flex-col justify-between gap-6 border-t border-white/10 px-4 py-10 sm:px-8 md:flex-row md:items-center">
-          <div className="flex items-center gap-3">
-            <img src="/brand/monte-cielo-logo.png" alt="" width="240" height="112" className="h-9 w-auto" />
-            <div>
-              <p className="font-display text-lg font-medium text-ivory">Monte Cielo Eternal Gardens</p>
-              <p className="text-xs text-ivory/60">General Santos City · Interactive Lot Directory Prototype (Demo data)</p>
+        <div className="relative z-[2] mx-auto grid max-w-[1380px] gap-10 border-t border-white/10 px-4 py-14 sm:grid-cols-2 sm:px-8 lg:grid-cols-12">
+          <div className="lg:col-span-4">
+            <div className="flex items-center gap-3">
+              <img src="/brand/monte-cielo-logo.png" alt="" width="240" height="112" className="h-9 w-auto" />
+              <p className="font-display text-lg font-medium text-ivory">{BRAND.name}</p>
+            </div>
+            <p className="mt-4 max-w-xs font-display text-xl italic text-[#edd3a1]">{BRAND.tagline}</p>
+            <p className="mt-4 text-xs leading-relaxed text-ivory/55">
+              {CONTACT.office.lines.join(', ')}
+            </p>
+            <div className="mt-6">
+              <SocialIconLinks />
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-6 text-sm text-ivory/75">
-            <button type="button" onClick={go.directory} className="nav-link transition hover:text-ivory">3D Directory</button>
-            <button type="button" onClick={() => go.finder('people')} className="nav-link transition hover:text-ivory">Loved-One Search</button>
-            <button type="button" onClick={() => go.block('N')} className="nav-link transition hover:text-ivory">Niche Walls</button>
-            <a href="?admin=1" className="text-ivory/45 transition hover:text-ivory/80">Admin Tracing</a>
-            <a href="#top" className="group inline-flex items-center gap-2 text-ivory/60 transition hover:text-ivory">
+          <nav aria-label="Footer" className="lg:col-span-2 lg:col-start-6">
+            <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.2em] text-brass-light">Explore</p>
+            <ul className="mt-3 space-y-0.5 text-sm text-ivory/70">
+              {NAV.home.map((item) => (
+                <li key={item.id + (item.page ?? '')}><a {...linkTo(item.id, item.page ?? 'home')} className="nav-link inline-block transition hover:text-ivory">{item.label}</a></li>
+              ))}
+              <li><a {...linkTo('careers', 'home')} className="nav-link inline-block transition hover:text-ivory">Careers</a></li>
+            </ul>
+          </nav>
+          <nav aria-label="Lot directory" className="lg:col-span-2">
+            <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.2em] text-brass-light">Lot directory</p>
+            <ul className="mt-3 space-y-0.5 text-sm text-ivory/70">
+              <li><a {...linkTo('how-it-works', 'directory')} className="nav-link inline-block transition hover:text-ivory">How it works</a></li>
+              <li><button type="button" onClick={go.directory} className="nav-link transition hover:text-ivory">Open the 3D grounds</button></li>
+              <li><button type="button" onClick={() => go.finder('people')} className="nav-link transition hover:text-ivory">Find a loved one</button></li>
+              <li><button type="button" onClick={() => go.block('N')} className="nav-link transition hover:text-ivory">Niche walls</button></li>
+            </ul>
+          </nav>
+          <div className="lg:col-span-3">
+            <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.2em] text-brass-light">Contact</p>
+            <ul className="mt-4 space-y-2 text-sm text-ivory/70">
+              {CONTACT.phones.map((phone) => (
+                <li key={phone.tel}>
+                  <a href={`tel:${phone.tel}`} className="tabular-nums transition hover:text-ivory">{phone.display}</a>
+                  <span className="ml-2 text-xs text-ivory/40">{phone.label}</span>
+                </li>
+              ))}
+              <li><a href={`mailto:${CONTACT.email}`} className="break-all transition hover:text-ivory">{CONTACT.email}</a></li>
+            </ul>
+            <a {...linkTo('location')} className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#edd3a1] underline-offset-4 hover:underline">
+              Get directions to the park <Arrow />
+            </a>
+          </div>
+        </div>
+        <div className="relative z-[2] mx-auto flex max-w-[1380px] flex-col justify-between gap-4 border-t border-white/10 px-4 pb-28 pt-6 text-xs text-ivory/50 sm:flex-row sm:items-center sm:px-8 sm:pb-6 sm:pr-32">
+          <p>© {new Date().getFullYear()} {BRAND.company} · Lot data in the directory is a demo dataset.</p>
+          <div className="flex items-center gap-6">
+            <a href="#top" className="group inline-flex items-center gap-2 transition hover:text-ivory">
               Back to top
               <span className="grid h-8 w-8 place-items-center rounded-full border border-white/20 transition duration-500 group-hover:-translate-y-1 group-hover:border-brass-light">↑</span>
             </a>
