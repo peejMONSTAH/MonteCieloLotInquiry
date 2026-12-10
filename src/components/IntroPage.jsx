@@ -5,6 +5,7 @@ import DeceasedSearch from './DeceasedSearch';
 import MasterplanExplorer from './MasterplanExplorer';
 import SearchBox from './SearchBox';
 import HeroCarousel from './intro/HeroCarousel';
+import PageDropMenu, { PageDropArrival, useAfterArrival } from './intro/PageDropMenu';
 import Preloader from './intro/Preloader';
 import { SocialDock, SocialIconLinks, SocialSection } from './intro/Socials';
 import {
@@ -131,6 +132,24 @@ const NAV = {
 const PAGE_SECTIONS = {
   home: ['products', 'services', 'directory-teaser', 'careers', 'community', 'book', 'location'],
   directory: ['find', 'grounds', 'masterplan', 'how-it-works', 'arrival', 'location'],
+};
+
+/* Poster cards for the page drop menu: where each page can take you next. */
+const DROP_CARDS = {
+  home: [
+    { id: 'products', title: 'Products', line: 'Lawn lots, family estates and columbary vaults', image: '/site/site-view.jpg', tint: '#14302a' },
+    { id: 'services', title: 'Services', line: 'E-libing, cremation and interment', image: '/site/elibing-camera.jpg', tint: '#4a3a22' },
+    { id: 'top', page: 'directory', title: '3D Directory', line: 'Find a loved one on the 3D grounds', image: '/intro/aerial.jpg', tint: '#1f4a3f' },
+    { id: 'community', title: 'Follow us', line: 'News, events and promos', image: '/site/anniversary.jpg', tint: '#2c2a33' },
+    { id: 'book', title: 'Book with us', line: 'Visit, book or talk to an agent', image: '/site/chapel-front.jpg', tint: '#5b3f1e' },
+  ],
+  directory: [
+    { id: 'top', page: 'home', title: 'Home', line: 'Lots, services and promos', image: '/site/site-view.jpg', tint: '#14302a' },
+    { id: 'find', title: 'Find a loved one', line: 'Search by name, block or lot', image: '/intro/explore-lot.jpg', tint: '#1f4a3f' },
+    { id: 'masterplan', title: 'Masterplan', line: 'Every block, before you arrive', image: '/intro/route-desktop.jpg', tint: '#2c2a33' },
+    { id: 'how-it-works', title: 'How it works', line: 'From a name to the resting place', image: '/intro/chapel-guide.jpg', tint: '#4a3a22' },
+    { id: 'location', title: 'Directions', line: 'Getting to the park', image: '/intro/chapel.jpg', tint: '#5b3f1e' },
+  ],
 };
 
 /** URL of a page, optionally at one of its sections. */
@@ -447,8 +466,12 @@ export default function IntroPage({
   const leaveTimer = useRef(0);
   const [bookingRequest, setBookingRequest] = useState(null);
   const header = useHeaderState();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const arrived = useAfterArrival();
+  const stageRef = useRef(null);
   const nav = NAV[page];
   const activeSection = useActiveSection(nav.filter((n) => !n.page).map((n) => n.id));
+  const activeLabel = nav.find((n) => !n.page && n.id === activeSection)?.label;
 
   const heroRef = useSpotlight();
   useScrollProgress(heroRef, { mode: 'exit', disabled: reduced });
@@ -478,8 +501,8 @@ export default function IntroPage({
   useEffect(() => {
     const id = decodeURIComponent(window.location.hash.slice(1));
     const el = id && id !== 'top' ? document.getElementById(id) : null;
-    if (!el) { window.scrollTo({ top: 0 }); return undefined; }
-    const timer = setTimeout(() => el.scrollIntoView({ block: 'start' }), 60);
+    if (!el) { window.scrollTo({ top: 0, behavior: 'instant' }); return undefined; }
+    const timer = setTimeout(() => el.scrollIntoView({ block: 'start', behavior: 'instant' }), 60);
     return () => clearTimeout(timer);
   }, []);
 
@@ -538,14 +561,15 @@ export default function IntroPage({
     };
   }, [lots]);
 
-  function scrollToId(id) {
-    document.getElementById(id)?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+  function scrollToId(id, instant = false) {
+    document.getElementById(id)?.scrollIntoView({ behavior: instant || reduced ? 'instant' : 'smooth', block: 'start' });
   }
 
-  /** Go to a section, switching pages when it lives on the other one. */
-  function goTo(id, targetPage) {
+  /** Go to a section, switching pages when it lives on the other one. `instant` jumps (under a cover). */
+  function goTo(id, targetPage, instant = false) {
     const owner = targetPage ?? (PAGE_SECTIONS[page].includes(id) ? page : page === 'home' ? 'directory' : 'home');
-    if (owner === page && document.getElementById(id)) scrollToId(id);
+    if (owner === page && id === 'top') window.scrollTo({ top: 0, behavior: instant ? 'instant' : 'smooth' });
+    else if (owner === page && document.getElementById(id)) scrollToId(id, instant);
     else onNavigate?.(owner, id);
   }
 
@@ -606,7 +630,7 @@ export default function IntroPage({
   ];
 
   return (
-    <div className="min-h-dvh overflow-x-clip bg-paper text-ink">
+    <div className="page-drop-root min-h-dvh overflow-x-clip bg-paper text-ink">
       {showLoader && <Preloader onReveal={() => setReady(true)} onDone={() => setShowLoader(false)} />}
       {leaving && (
         <div className="page-curtain" role="status" aria-label="Opening the 3D directory">
@@ -614,8 +638,24 @@ export default function IntroPage({
         </div>
       )}
 
-      <PromoBar onAvail={() => goTo('book', 'home')} />
       <SocialDock />
+      <PageDropMenu
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        stageRef={stageRef}
+        reduced={reduced}
+        pageLabel={[page === 'home' ? 'Home' : '3D Directory', nav.find((n) => !n.page && n.id === activeSection)?.label].filter(Boolean).join(' › ')}
+        cards={DROP_CARDS[page].map((card) => ({
+          ...card,
+          current: !card.page && card.id === activeSection,
+          leavesPage: Boolean(card.page && card.page !== page),
+          onSelect: (instant) => goTo(card.id, card.page, instant),
+        }))}
+      />
+      <PageDropArrival />
+
+      <div ref={stageRef}>
+      <PromoBar onAvail={() => goTo('book', 'home')} />
 
       {/* Header */}
       <header
@@ -634,20 +674,20 @@ export default function IntroPage({
             </span>
           </a>
 
-          <nav aria-label="Primary" className="hidden items-center gap-8 text-[0.875rem] font-medium text-ivory/75 md:flex">
-            {nav.map((item) => (
-              <a
-                key={item.id + (item.page ?? '')}
-                {...linkTo(item.id, item.page)}
-                aria-current={!item.page && activeSection === item.id ? 'location' : undefined}
-                className={`nav-link transition hover:text-ivory ${!item.page && activeSection === item.id ? 'is-active text-ivory' : ''}`}
-              >
-                {item.label}
-              </a>
-            ))}
-          </nav>
-
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={menuOpen}
+              className="page-menu-btn group inline-flex min-h-10 min-w-10 items-center justify-center gap-3 rounded-xl border border-white/20 px-2.5 text-sm font-semibold text-ivory transition hover:border-brass-light hover:bg-white/5 sm:min-h-11 sm:px-4 sm:text-[0.95rem]"
+            >
+              <span className="page-menu-icon" aria-hidden="true"><i /><i /></span>
+              <span className="sr-only sm:not-sr-only">Menu</span>
+              {activeLabel && (
+                <span className="hidden border-l border-white/15 pl-3 font-normal text-ivory/60 transition group-hover:text-ivory/80 lg:inline">{activeLabel}</span>
+              )}
+            </button>
             <MagneticButton
               strength={0.2}
               onClick={go.directory}
@@ -777,15 +817,19 @@ export default function IntroPage({
                   <div className="hero-orbit" />
                 </div>
                 <Reveal variant="clip" when={findShown} delay={350}>
-                  <Suspense
-                    fallback={(
+                  {/* Arriving through the menu, the 3D scene waits until the cover has wiped away. */}
+                  {(() => {
+                    const still = (
                       <div className="aspect-[4/3] w-full overflow-hidden rounded-2xl border border-white/15 bg-canopy lg:aspect-[5/4]">
                         <img src="/intro/chapel.jpg" alt="Monte Cielo Chapel" className="h-full w-full object-cover" />
                       </div>
-                    )}
-                  >
-                    <ChapelPreview3D onOpenChapel={() => go.landmark('chapel')} />
-                  </Suspense>
+                    );
+                    return arrived ? (
+                      <Suspense fallback={still}>
+                        <ChapelPreview3D onOpenChapel={() => go.landmark('chapel')} />
+                      </Suspense>
+                    ) : still;
+                  })()}
                 </Reveal>
               </div>
             </div>
@@ -1004,6 +1048,7 @@ export default function IntroPage({
           </div>
         </div>
       </footer>
+      </div>
     </div>
   );
 }
