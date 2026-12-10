@@ -533,6 +533,41 @@
   animation: drift-b 16s ease-in-out infinite alternate;
 }
 
+/* Services showcase: tabs on the left, a stage that cross-fades to the chosen service. */
+.service-tab { outline: none; }
+.service-tab:focus-visible { outline: 2px solid #edd3a1; outline-offset: 4px; border-radius: 6px; }
+.service-progress {
+  position: absolute;
+  left: 0;
+  top: -1px;
+  height: 2px;
+  width: 100%;
+  transform-origin: left;
+  background: linear-gradient(90deg, #a68448, #edd3a1);
+  animation: service-progress linear forwards;
+}
+@keyframes service-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.service-stage { animation: service-in 0.9s var(--ease-expo); }
+.service-stage-img { animation: service-zoom 7s ease-out forwards; }
+.service-stage-title { animation: service-rise 0.9s var(--ease-expo) 0.1s both; }
+.service-stage-body { animation: service-rise 0.9s var(--ease-expo) 0.2s both; }
+.service-stage-actions { animation: service-rise 0.9s var(--ease-expo) 0.3s both; }
+.service-draw path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: service-draw 2.4s cubic-bezier(0.65, 0, 0.35, 1) 0.2s forwards; }
+.service-halo {
+  position: absolute;
+  width: 18rem;
+  height: 18rem;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgb(237 211 161 / 0.16), transparent 65%);
+  box-shadow: 0 0 0 1px rgb(237 211 161 / 0.12), 0 0 0 40px rgb(237 211 161 / 0.04), 0 0 0 80px rgb(237 211 161 / 0.025);
+  animation: service-breathe 6s ease-in-out infinite;
+}
+@keyframes service-in { from { opacity: 0; transform: translateY(14px) scale(0.985); } }
+@keyframes service-rise { from { opacity: 0; transform: translateY(18px); } }
+@keyframes service-zoom { from { transform: scale(1.12); } to { transform: scale(1.02); } }
+@keyframes service-draw { to { stroke-dashoffset: 0; } }
+@keyframes service-breathe { 50% { transform: scale(1.08); } }
+
 /* Product details dialog. */
 .product-dialog {
   width: min(980px, calc(100vw - 2rem));
@@ -978,6 +1013,8 @@
   .hero-slide .hero-slide-media img, .hero-slide .cap { animation: none !important; opacity: 1 !important; }
   .card-post, .ig-embed { opacity: 1 !important; transform: none !important; }
   .product-draw path { stroke-dashoffset: 0 !important; transition: none !important; }
+  .service-stage, .service-stage-img, .service-stage-title, .service-stage-body, .service-stage-actions, .service-halo { animation: none !important; }
+  .service-draw path { animation: none !important; stroke-dashoffset: 0 !important; }
   .product-dialog[open], .product-dialog::backdrop, .product-help-glow { animation: none !important; }
   .platform-card-border, .social-orb, .messenger-bar, .social-tile--cta, .social-dock-ping { animation: none !important; }
   .social-mosaic-col { transform: none !important; }

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { currency } from '../../lib/format';
-import { MagneticButton, Reveal, RevealHeading, useTilt } from './motion';
+import { MagneticButton, Reveal, RevealHeading, useInView, useTilt } from './motion';
 import { AGENT, BOOKING_OPTIONS, BRAND, CONTACT, DIRECTIONS, PARK, PRODUCTS, PROMO, SERVICES, SOCIALS, isPromoActive } from './siteContent';
 
 function Arrow({ className = '' }) {
@@ -283,69 +283,196 @@ export function ProductsSection({ live, onPick, onExploreLawn, onExploreNiche })
 
 /* ---------------- Services ---------------- */
 
-export function ServicesSection({ onPick }) {
-  const featured = SERVICES.find((s) => s.featured);
-  const rest = SERVICES.filter((s) => !s.featured);
+/* How each service is pictured on the stage: E-Libing with the real photo, the rest with line drawings. */
+const SERVICE_LOOK = {
+  'human-cremation': {
+    tint: 'from-[#2a3f37] to-[#13261f]',
+    draw: 'M24 5c-3.5 4.5-3.5 8 0 10.5 3.5-2.5 3.5-6 0-10.5zM19 18h10v22H19zM14 40h20M22 24h4',
+    tag: 'Guidance at every step',
+  },
+  'pet-cremation': {
+    tint: 'from-[#33402f] to-[#18251c]',
+    draw: 'M11 24a3 4 0 1 0 6 0a3 4 0 1 0 -6 0M17 15a3 4 0 1 0 6 0a3 4 0 1 0 -6 0M25 15a3 4 0 1 0 6 0a3 4 0 1 0 -6 0M31 24a3 4 0 1 0 6 0a3 4 0 1 0 -6 0M16 37c0-6 4-10 8-10s8 4 8 10c0 3-4 4-8 3-4 1-8 0-8-3z',
+    tag: 'For beloved pets',
+  },
+  interment: {
+    tint: 'from-[#2c3b33] to-[#14231d]',
+    draw: 'M16 40V19a8 8 0 0 1 16 0v21M10 40h28M21 23h6M24 20v8M6 40c2-3 4-3 6 0M36 40c2-3 4-3 6 0',
+    tag: 'Arranged by our grounds team',
+  },
+  'e-libing': { image: '/site/elibing-camera.jpg', tag: 'Live online' },
+};
+const SERVICE_MS = 6000;
+
+function ServiceStage({ service, index, onPick, compact = false }) {
+  const look = SERVICE_LOOK[service.id] ?? {};
+  const call = CONTACT.phones[0];
   return (
-    <section id="services" className="grain relative scroll-mt-16 overflow-hidden bg-canopy py-24 text-ivory sm:py-32">
+    <div key={service.id} className="service-stage relative flex h-full flex-col overflow-hidden rounded-[2rem] border border-white/10 bg-deep">
+      <div className={`relative h-64 overflow-hidden sm:h-80 ${look.image ? '' : `bg-gradient-to-br ${look.tint}`}`}>
+        {look.image ? (
+          <>
+            <img src={look.image} alt="" className="service-stage-img absolute inset-0 h-full w-full object-cover" />
+            <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-deep via-deep/30 to-transparent" />
+            <span aria-hidden="true" className="elibing-waves" />
+          </>
+        ) : (
+          <span aria-hidden="true" className="absolute inset-0 grid place-items-center">
+            <span className="service-halo" />
+            <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="0.9" strokeLinecap="round" strokeLinejoin="round" className="service-draw relative h-40 w-40 text-[#edd3a1] sm:h-48 sm:w-48">
+              <path d={look.draw} pathLength="1" />
+            </svg>
+          </span>
+        )}
+        <span className="absolute left-6 top-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-deep/60 px-3 py-1 text-[0.6875rem] font-semibold uppercase tracking-[0.18em] text-[#edd3a1] backdrop-blur">
+          {service.featured && (
+            <span className="relative flex h-2 w-2" aria-hidden="true">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#e2685b] opacity-75 motion-reduce:animate-none" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-[#e2685b]" />
+            </span>
+          )}
+          {look.tag}
+        </span>
+        <span aria-hidden="true" className="absolute right-6 top-4 font-display text-6xl font-light text-white/10 sm:text-7xl">0{index + 1}</span>
+      </div>
+      <div className="flex flex-1 flex-col p-7 sm:p-9">
+        <h3 className={`service-stage-title font-display text-4xl font-normal text-ivory sm:text-5xl ${compact ? 'sr-only' : ''}`}>
+          {service.featured ? <em className="text-[#edd3a1]">{service.name}</em> : service.name}
+        </h3>
+        <p className={`service-stage-body max-w-xl text-base leading-relaxed text-ivory/75 ${compact ? '' : 'mt-4'}`}>{service.body}</p>
+        <div className="service-stage-actions mt-auto flex flex-wrap items-center gap-x-5 gap-y-3 pt-8">
+          <MagneticButton
+            onClick={() => onPick(service.id)}
+            className="btn-shine group inline-flex min-h-12 items-center gap-2 rounded-xl bg-brass px-6 py-2.5 text-sm font-semibold text-deep hover:bg-brass-light"
+          >
+            {service.featured ? 'Arrange E-Libing' : `Inquire about ${service.name.toLowerCase()}`} <Arrow />
+          </MagneticButton>
+          {MESSENGER && (
+            <a href={MESSENGER.url} target="_blank" rel="noreferrer" className="text-sm font-semibold text-ivory/80 underline-offset-4 transition hover:text-[#edd3a1] hover:underline">
+              Message us<span className="sr-only"> on Messenger (opens in a new tab)</span>
+            </a>
+          )}
+          <a href={`tel:${call.tel}`} className="text-sm font-semibold text-ivory/80 underline-offset-4 transition hover:text-[#edd3a1] hover:underline">Call {call.display}</a>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function ServicesSection({ onPick }) {
+  // E-Libing leads, as on the live site.
+  const services = [...SERVICES].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
+  const [active, setActive] = useState(0);
+  const [auto, setAuto] = useState(true);
+  const [paused, setPaused] = useState(false);
+  const [reduced, setReduced] = useState(false);
+  const tabsRef = useRef([]);
+  const sectionRef = useRef(null);
+  const inView = useInView(sectionRef, { once: false });
+
+  // Wide screens: tabs beside a stage. Narrow screens: an accordion, so the details open where you tap.
+  const [wide, setWide] = useState(true);
+  useEffect(() => {
+    setReduced(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const media = window.matchMedia('(min-width: 1024px)');
+    const update = () => setWide(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+  const cycling = auto && !reduced && wide;
+
+  const choose = (index, focus = false) => {
+    setAuto(false);
+    setActive(index);
+    if (focus) tabsRef.current[index]?.focus();
+  };
+  const onKeyDown = (event) => {
+    if (!wide) return;
+    const keys = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+    if (event.key in keys) {
+      event.preventDefault();
+      choose((active + keys[event.key] + services.length) % services.length, true);
+    } else if (event.key === 'Home') { event.preventDefault(); choose(0, true); }
+    else if (event.key === 'End') { event.preventDefault(); choose(services.length - 1, true); }
+  };
+
+  return (
+    <section ref={sectionRef} id="services" className="grain relative scroll-mt-16 overflow-hidden bg-canopy py-24 text-ivory sm:py-32">
       <div aria-hidden="true" className="aurora aurora-a opacity-50" />
       <div className="relative z-[2] mx-auto max-w-[1380px] px-4 sm:px-8">
-        <div className="max-w-2xl">
-          <Reveal variant="fade"><p className="text-[0.6875rem] font-semibold uppercase tracking-[0.22em] text-brass-light">Services</p></Reveal>
-          <RevealHeading
-            text="Care that continues beyond the farewell"
-            className="mt-2.5 font-display text-4xl font-medium leading-[1.06] sm:text-6xl"
-          />
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <div className="max-w-2xl">
+            <Reveal variant="fade"><p className="text-[0.6875rem] font-semibold uppercase tracking-[0.22em] text-brass-light">Services</p></Reveal>
+            <RevealHeading
+              text="Care that continues beyond the farewell"
+              className="mt-2.5 font-display text-4xl font-medium leading-[1.06] sm:text-6xl"
+            />
+          </div>
+          <Reveal variant="blur" delay={250} className="max-w-md">
+            <p className="text-sm leading-relaxed text-ivory/70 sm:text-base">
+              From cremation to interment, our team arranges every service with care, and family abroad can join online.
+            </p>
+          </Reveal>
         </div>
 
-        <div className="mt-14 grid gap-5 lg:grid-cols-12">
-          {featured && (
-            <Reveal variant="clip" className="lg:col-span-5 lg:row-span-3">
-              <article className="group relative flex h-full min-h-[360px] flex-col justify-between overflow-hidden rounded-3xl border border-brass-light/25 bg-deep p-8">
-                <img src="/site/elibing-camera.jpg" alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-35 transition duration-[1.6s] group-hover:scale-105" />
-                <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-deep via-deep/70 to-deep/20" />
-                <div aria-hidden="true" className="elibing-waves" />
-                <div className="relative">
-                  <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[0.6875rem] font-semibold uppercase tracking-[0.18em] text-[#edd3a1]">
-                    <span className="relative flex h-2 w-2">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#e2685b] opacity-75 motion-reduce:animate-none" />
-                      <span className="relative inline-flex h-2 w-2 rounded-full bg-[#e2685b]" />
+        <div className="mt-14 grid gap-6 lg:grid-cols-12 lg:gap-10" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
+          <Reveal variant="left" className="lg:col-span-5 lg:self-center">
+            <div {...(wide ? { role: 'tablist', 'aria-orientation': 'vertical', 'aria-label': 'Services' } : {})} onKeyDown={onKeyDown} className="flex flex-col">
+              {services.map((service, i) => {
+                const on = i === active;
+                const a11y = wide
+                  ? { role: 'tab', 'aria-selected': on, 'aria-controls': 'service-panel', tabIndex: on ? 0 : -1 }
+                  : { 'aria-expanded': on, 'aria-controls': `service-panel-${service.id}` };
+                return (
+                  <Fragment key={service.id}>
+                  <button
+                    ref={(el) => { tabsRef.current[i] = el; }}
+                    type="button"
+                    id={`service-tab-${service.id}`}
+                    {...a11y}
+                    onClick={() => choose(i)}
+                    className={`service-tab group relative border-t border-white/10 py-6 text-left last:border-b ${on ? 'is-active' : ''}`}
+                  >
+                    <span className="flex items-baseline gap-5">
+                      <span className={`font-display text-lg tabular-nums transition-colors duration-500 ${on ? 'text-brass-light' : 'text-ivory/35'}`}>0{i + 1}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className={`block font-display text-3xl font-normal transition duration-500 sm:text-[2.3rem] ${on ? 'translate-x-1 text-ivory' : 'text-ivory/50 group-hover:text-ivory/80'}`}>
+                          {service.name}
+                        </span>
+                      </span>
+                      <span aria-hidden="true" className={`grid h-10 w-10 shrink-0 place-items-center rounded-full border transition duration-500 ${on ? 'border-brass-light bg-brass-light text-deep' : 'border-white/15 text-ivory/50 group-hover:border-white/40'} ${!wide && on ? 'rotate-90' : ''}`}>
+                        <Arrow />
+                      </span>
                     </span>
-                    Live online
-                  </span>
-                  <h3 className="mt-6 font-display text-5xl font-normal italic text-[#edd3a1]">{featured.name}</h3>
-                  <p className="mt-4 max-w-sm text-base leading-relaxed text-ivory/80">{featured.body}</p>
-                </div>
-                <MagneticButton
-                  onClick={() => onPick(featured.id)}
-                  className="btn-shine group relative mt-8 inline-flex min-h-12 w-fit items-center gap-2 rounded-xl bg-brass px-6 py-2.5 text-sm font-semibold text-deep hover:bg-brass-light"
-                >
-                  Arrange E-Libing <Arrow />
-                </MagneticButton>
-              </article>
+                    {on && cycling && (
+                      <span
+                        aria-hidden="true"
+                        key={`${active}-progress`}
+                        className="service-progress"
+                        style={{ animationDuration: `${SERVICE_MS}ms`, animationPlayState: paused || !inView ? 'paused' : 'running' }}
+                        onAnimationEnd={() => setActive((a) => (a + 1) % services.length)}
+                      />
+                    )}
+                  </button>
+                  {!wide && on && (
+                    <div id={`service-panel-${service.id}`} role="region" aria-labelledby={`service-tab-${service.id}`} className="pb-6">
+                      <ServiceStage service={service} index={i} onPick={onPick} compact />
+                    </div>
+                  )}
+                  </Fragment>
+                );
+              })}
+            </div>
+          </Reveal>
+
+          {wide && (
+            <Reveal variant="clip" delay={150} className="lg:col-span-7">
+              <div id="service-panel" role="tabpanel" aria-labelledby={`service-tab-${services[active].id}`} className="h-full">
+                <ServiceStage service={services[active]} index={active} onPick={onPick} />
+              </div>
             </Reveal>
           )}
-
-          {rest.map((service, i) => (
-            <Reveal key={service.id} variant="right" delay={i * 110} className="lg:col-span-7">
-              <article className="service-row group flex flex-col gap-4 rounded-3xl border border-white/10 bg-white/[0.03] p-6 transition duration-500 hover:border-brass-light/40 hover:bg-white/[0.06] sm:flex-row sm:items-center sm:justify-between sm:p-7">
-                <div className="flex items-baseline gap-5">
-                  <span className="font-display text-xl tabular-nums text-brass-light">0{i + 1}</span>
-                  <div>
-                    <h3 className="font-display text-2xl font-medium transition-transform duration-500 group-hover:translate-x-1">{service.name}</h3>
-                    <p className="mt-1.5 max-w-md text-sm leading-relaxed text-ivory/70">{service.body}</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onPick(service.id)}
-                  className="group/btn inline-flex shrink-0 items-center gap-1.5 self-start rounded-xl border border-white/20 px-4 py-2 text-sm font-semibold transition hover:border-brass-light hover:text-[#edd3a1] sm:self-center"
-                >
-                  Inquire <Arrow />
-                </button>
-              </article>
-            </Reveal>
-          ))}
         </div>
       </div>
     </section>
